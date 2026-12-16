@@ -1,4 +1,4 @@
-import { CURRENT_SEASON } from './circuitSeed'
+import { CURRENT_SEASON } from './circuitSeed.js'
 
 export const detailSeed = {
   marina_bay: {
