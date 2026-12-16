@@ -34,10 +34,28 @@ describe('circuit repository', () => {
     const circuits = await repository.listCircuits()
 
     expect(calls[0].text).toMatch(/FROM circuits/i)
+    expect(calls[0].text).toMatch(/WHERE is_current_season = TRUE/i)
     expect(calls[0].text).toMatch(
-      /ORDER BY is_current_season DESC, season_round ASC NULLS LAST, region ASC, display_grand_prix_name ASC/i,
+      /ORDER BY season_round ASC NULLS LAST, region ASC, display_grand_prix_name ASC/i,
     )
     expect(circuits[0]).toMatchObject({ circuitId: circuitSeed[0].circuitId })
+  })
+
+  it('marks current-season rows outside the active seed as not current', async () => {
+    const calls = []
+    const query = async (text, params = []) => {
+      calls.push({ text, params })
+      return [{ circuit_id: 'jeddah' }, { circuit_id: 'bahrain' }]
+    }
+    const repository = createCircuitRepository(query)
+
+    const demoted = await repository.demoteStaleCurrentSeasonCircuits(['albert_park', 'sepang'])
+
+    expect(calls[0].text).toMatch(/UPDATE circuits/i)
+    expect(calls[0].text).toMatch(/is_current_season = FALSE/i)
+    expect(calls[0].text).toMatch(/circuit_id NOT IN/i)
+    expect(calls[0].params).toEqual(['albert_park', 'sepang'])
+    expect(demoted).toEqual(['jeddah', 'bahrain'])
   })
 
   it('upserts seed circuits without exposing raw values in SQL text', async () => {

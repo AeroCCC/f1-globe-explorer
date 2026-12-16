@@ -14,7 +14,7 @@ describe('AI insight browser client', () => {
       json: async () => ({
         ok: true,
         data: [{ circuitId: 'monza' }],
-        meta: { source: 'database', count: 24 },
+        meta: { source: 'database', count: 23 },
       }),
     }))
 
@@ -23,7 +23,7 @@ describe('AI insight browser client', () => {
     expect(fetchImpl).toHaveBeenCalledWith('/api/circuits', { method: 'GET' })
     expect(result).toEqual({
       data: [{ circuitId: 'monza' }],
-      meta: { source: 'database', count: 24 },
+      meta: { source: 'database', count: 23 },
     })
   })
 

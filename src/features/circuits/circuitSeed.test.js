@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { circuitSeed, CURRENT_SEASON } from './circuitSeed'
 
@@ -22,37 +23,76 @@ const requiredFields = [
   'characteristics',
 ]
 
-const official2026CircuitOrder = [
-  'albert_park',
-  'shanghai',
-  'suzuka',
-  'bahrain',
-  'jeddah',
-  'miami',
-  'gilles_villeneuve',
-  'monaco',
-  'barcelona_catalunya',
-  'red_bull_ring',
-  'silverstone',
-  'spa',
-  'hungaroring',
-  'zandvoort',
-  'monza',
-  'madring',
-  'baku',
-  'marina_bay',
-  'cota',
-  'hermanos_rodriguez',
-  'interlagos',
-  'las_vegas',
-  'lusail',
-  'yas_marina',
-]
+const official2026Rounds = {
+  albert_park: 1,
+  shanghai: 2,
+  suzuka: 3,
+  miami: 4,
+  gilles_villeneuve: 5,
+  monaco: 6,
+  barcelona_catalunya: 7,
+  red_bull_ring: 8,
+  silverstone: 9,
+  spa: 10,
+  hungaroring: 11,
+  zandvoort: 12,
+  monza: 13,
+  madring: 14,
+  baku: 15,
+  sepang: 16,
+  marina_bay: 17,
+  cota: 18,
+  hermanos_rodriguez: 19,
+  interlagos: 20,
+  las_vegas: 21,
+  lusail: 22,
+  yas_marina: 23,
+}
+
+const official2026CircuitOrder = Object.entries(official2026Rounds)
+  .sort((left, right) => left[1] - right[1])
+  .map(([circuitId]) => circuitId)
 
 describe('circuitSeed', () => {
   it('contains the current official 2026 race circuits used by the globe', () => {
     expect(CURRENT_SEASON).toBe(2026)
+    expect(circuitSeed).toHaveLength(23)
     expect(circuitSeed.map((circuit) => circuit.circuitId)).toEqual(official2026CircuitOrder)
+    expect(circuitSeed.map((circuit) => circuit.circuitId)).not.toContain('bahrain')
+    expect(circuitSeed.map((circuit) => circuit.circuitId)).not.toContain('jeddah')
+  })
+
+  it('assigns seasonRound from an explicit round table instead of array index', () => {
+    const source = readFileSync(new URL('./circuitSeed.js', import.meta.url), 'utf8')
+
+    expect(source).toMatch(/SEASON_ROUNDS_2026/)
+    expect(source).not.toMatch(/seasonRound:\s*index\s*\+\s*1/)
+
+    for (const circuit of circuitSeed) {
+      expect(circuit.seasonRound).toBe(official2026Rounds[circuit.circuitId])
+    }
+
+    expect(new Set(circuitSeed.map((circuit) => circuit.seasonRound))).toEqual(
+      new Set(official2026CircuitOrder.map((_, index) => index + 1)),
+    )
+  })
+
+  it('places the Bahrain Grand Prix at Sepang and Singapore at round 17', () => {
+    expect(circuitSeed.find((circuit) => circuit.circuitId === 'sepang')).toMatchObject({
+      seasonRound: 16,
+      name: 'Sepang International Circuit',
+      grandPrixName: 'Bahrain Grand Prix in Malaysia',
+      displayGrandPrixName: '巴林大奖赛（马来西亚）',
+      shortDisplayGrandPrixName: '巴林站（雪邦）',
+      country: 'Malaysia',
+      displayCountry: '马来西亚',
+      city: 'Sepang',
+      latitude: 2.76083,
+      longitude: 101.738,
+      lengthKm: 5.543,
+      isCurrentSeason: true,
+    })
+    expect(circuitSeed.find((circuit) => circuit.circuitId === 'marina_bay')?.seasonRound).toBe(17)
   })
 
   it('defines complete and unique circuit records for marker rendering', () => {

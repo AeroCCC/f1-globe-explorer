@@ -8,14 +8,22 @@ import { createRaceRepository } from '../repositories/raceRepository.js'
 
 const DATA_SOURCE = 'static-seed'
 
+export function selectCurrentSeasonCircuits(circuits) {
+  return circuits.filter((circuit) => circuit.isCurrentSeason === true)
+}
+
 export async function listCircuits(options = {}) {
-  const { repository = createCircuitRepository(query), useDatabase = shouldUseDatabase() } = options
+  const {
+    repository = createCircuitRepository(query),
+    useDatabase = shouldUseDatabase(),
+    staticCircuits = circuitSeed,
+  } = options
 
   if (useDatabase) {
     try {
       const circuits = await repository.listCircuits()
       if (circuits.length > 0) {
-        const data = circuits.map(normalizeCircuitDto)
+        const data = selectCurrentSeasonCircuits(circuits).map(normalizeCircuitDto)
         return {
           data,
           meta: {
@@ -26,20 +34,21 @@ export async function listCircuits(options = {}) {
         }
       }
     } catch (error) {
-      return createStaticCircuitListResult(error.message)
+      return createStaticCircuitListResult(error.message, staticCircuits)
     }
   }
 
-  return createStaticCircuitListResult()
+  return createStaticCircuitListResult(undefined, staticCircuits)
 }
 
-function createStaticCircuitListResult(fallbackReason) {
+function createStaticCircuitListResult(fallbackReason, staticCircuits = circuitSeed) {
+  const data = selectCurrentSeasonCircuits(staticCircuits).map(normalizeCircuitDto)
   return {
-    data: circuitSeed.map(normalizeCircuitDto),
+    data,
     meta: {
       source: DATA_SOURCE,
       season: CURRENT_SEASON,
-      count: circuitSeed.length,
+      count: data.length,
       ...(fallbackReason ? { fallbackReason } : {}),
     },
   }

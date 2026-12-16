@@ -7,6 +7,8 @@ export const JOLPICA_CIRCUIT_IDS = {
   albert_park: 'albert_park',
   shanghai: 'shanghai',
   suzuka: 'suzuka',
+  // Not on the current 2026 calendar. Kept so Sakhir and Jeddah history
+  // stay mapped to their own Jolpica circuits and are never reused for Sepang.
   bahrain: 'bahrain',
   jeddah: 'jeddah',
   miami: 'miami',
@@ -20,6 +22,7 @@ export const JOLPICA_CIRCUIT_IDS = {
   zandvoort: 'zandvoort',
   monza: 'monza',
   baku: 'baku',
+  sepang: 'sepang',
   marina_bay: 'marina_bay',
   cota: 'americas',
   hermanos_rodriguez: 'rodriguez',

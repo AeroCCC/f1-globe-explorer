@@ -74,54 +74,6 @@ const baseCircuitSeed = [
     ],
   },
   {
-    circuitId: 'bahrain',
-    name: 'Bahrain International Circuit',
-    grandPrixName: 'Bahrain Grand Prix',
-    shortGrandPrixName: 'Bahrain GP',
-    country: 'Bahrain',
-    city: 'Sakhir',
-    region: 'Middle East',
-    latitude: 26.0325,
-    longitude: 50.5106,
-    trackType: 'Permanent Circuit',
-    lengthKm: 5.412,
-    turns: 15,
-    firstGrandPrix: 2004,
-    isCurrentSeason: true,
-    tags: ['Desert Venue', 'Night Race', 'Rear-Limited'],
-    overview:
-      'A desert permanent circuit where traction, rear tyre degradation, and heavy braking zones define race pace and strategy.',
-    characteristics: [
-      ['Rear Tyres', 'Demanding'],
-      ['Braking Zones', 'High'],
-      ['Track Evolution', 'High'],
-    ],
-  },
-  {
-    circuitId: 'jeddah',
-    name: 'Jeddah Corniche Circuit',
-    grandPrixName: 'Saudi Arabian Grand Prix',
-    shortGrandPrixName: 'Saudi Arabian GP',
-    country: 'Saudi Arabia',
-    city: 'Jeddah',
-    region: 'Middle East',
-    latitude: 21.6319,
-    longitude: 39.1044,
-    trackType: 'Street Circuit',
-    lengthKm: 6.174,
-    turns: 27,
-    firstGrandPrix: 2021,
-    isCurrentSeason: true,
-    tags: ['High Speed Street', 'Blind Corners', 'Night Race'],
-    overview:
-      'A very fast street circuit where confidence through blind walls, low drag, and braking precision create a narrow setup window.',
-    characteristics: [
-      ['Average Speed', 'Very High'],
-      ['Wall Proximity', 'High'],
-      ['Qualifying Confidence', 'Critical'],
-    ],
-  },
-  {
     circuitId: 'miami',
     name: 'Miami International Autodrome',
     grandPrixName: 'Miami Grand Prix',
@@ -410,6 +362,30 @@ const baseCircuitSeed = [
     ],
   },
   {
+    circuitId: 'sepang',
+    name: 'Sepang International Circuit',
+    grandPrixName: 'Bahrain Grand Prix in Malaysia',
+    shortGrandPrixName: 'Bahrain GP',
+    country: 'Malaysia',
+    city: 'Sepang',
+    region: 'Asia',
+    latitude: 2.76083,
+    longitude: 101.738,
+    trackType: 'Permanent Circuit',
+    lengthKm: 5.543,
+    turns: 15,
+    firstGrandPrix: 1999,
+    isCurrentSeason: true,
+    tags: ['Long Straights', 'Tropical Heat', 'High Speed'],
+    overview:
+      'The 2026 Bahrain Grand Prix is held at Sepang, a fast permanent circuit where two long straights, heavy braking, and tropical heat shape race pace.',
+    characteristics: [
+      ['Straight-Line Speed', 'High'],
+      ['Braking Zones', 'Heavy'],
+      ['Thermal Management', 'High'],
+    ],
+  },
+  {
     circuitId: 'marina_bay',
     name: 'Marina Bay Street Circuit',
     grandPrixName: 'Singapore Grand Prix',
@@ -622,34 +598,6 @@ const localizedCircuitContent = {
       ['失误代价', '高'],
     ],
   },
-  bahrain: {
-    displayName: '巴林国际赛道',
-    displayGrandPrixName: '巴林大奖赛',
-    shortDisplayGrandPrixName: '巴林站',
-    displayCountry: '巴林',
-    trackTypeLabel: '永久赛道',
-    tags: ['沙漠赛道', '夜赛', '后胎负荷'],
-    overview: '一条沙漠环境中的永久赛道，出弯牵引、后胎衰退和重刹区会直接影响比赛策略。',
-    characteristics: [
-      ['后胎压力', '较高'],
-      ['制动区域', '多'],
-      ['赛道演化', '明显'],
-    ],
-  },
-  jeddah: {
-    displayName: '吉达滨海赛道',
-    displayGrandPrixName: '沙特阿拉伯大奖赛',
-    shortDisplayGrandPrixName: '沙特阿拉伯站',
-    displayCountry: '沙特阿拉伯',
-    trackTypeLabel: '街道赛道',
-    tags: ['高速街道', '盲弯', '夜赛'],
-    overview: '一条极高速街道赛道，贴墙信心、低阻设定和制动精度让调校窗口非常狭窄。',
-    characteristics: [
-      ['平均速度', '很高'],
-      ['墙体距离', '近'],
-      ['排位信心', '关键'],
-    ],
-  },
   miami: {
     displayName: '迈阿密国际赛车场',
     displayGrandPrixName: '迈阿密大奖赛',
@@ -818,6 +766,20 @@ const localizedCircuitContent = {
       ['驾驶精度', '高'],
     ],
   },
+  sepang: {
+    displayName: '雪邦国际赛道',
+    displayGrandPrixName: '巴林大奖赛（马来西亚）',
+    shortDisplayGrandPrixName: '巴林站（雪邦）',
+    displayCountry: '马来西亚',
+    trackTypeLabel: '永久赛道',
+    tags: ['长直道', '热带高温', '高速'],
+    overview: '2026 年巴林大奖赛改在雪邦举行。这是一条高速永久赛道，两条长直道、重刹区和热带高温共同决定比赛节奏。',
+    characteristics: [
+      ['直线速度', '高'],
+      ['制动负荷', '重'],
+      ['热管理', '高'],
+    ],
+  },
   marina_bay: {
     displayName: '滨海湾街道赛道',
     displayGrandPrixName: '新加坡大奖赛',
@@ -918,8 +880,60 @@ const localizedCircuitContent = {
   },
 }
 
-export const circuitSeed = baseCircuitSeed.map((circuit, index) => ({
+export const SEASON_ROUNDS_2026 = {
+  albert_park: 1,
+  shanghai: 2,
+  suzuka: 3,
+  miami: 4,
+  gilles_villeneuve: 5,
+  monaco: 6,
+  barcelona_catalunya: 7,
+  red_bull_ring: 8,
+  silverstone: 9,
+  spa: 10,
+  hungaroring: 11,
+  zandvoort: 12,
+  monza: 13,
+  madring: 14,
+  baku: 15,
+  sepang: 16,
+  marina_bay: 17,
+  cota: 18,
+  hermanos_rodriguez: 19,
+  interlagos: 20,
+  las_vegas: 21,
+  lusail: 22,
+  yas_marina: 23,
+}
+
+function assertExplicitSeasonRounds(circuits) {
+  const seenRounds = new Set()
+
+  for (const circuit of circuits) {
+    const seasonRound = SEASON_ROUNDS_2026[circuit.circuitId]
+
+    if (!Number.isInteger(seasonRound)) {
+      throw new Error(`Missing explicit season round for ${circuit.circuitId}`)
+    }
+
+    if (seenRounds.has(seasonRound)) {
+      throw new Error(`Duplicate season round ${seasonRound}`)
+    }
+
+    seenRounds.add(seasonRound)
+  }
+
+  for (let round = 1; round <= circuits.length; round += 1) {
+    if (!seenRounds.has(round)) {
+      throw new Error(`Season rounds must cover 1..${circuits.length} without gaps`)
+    }
+  }
+}
+
+export const circuitSeed = baseCircuitSeed.map((circuit) => ({
   ...circuit,
-  seasonRound: index + 1,
+  seasonRound: SEASON_ROUNDS_2026[circuit.circuitId],
   ...localizedCircuitContent[circuit.circuitId],
 }))
+
+assertExplicitSeasonRounds(circuitSeed)
