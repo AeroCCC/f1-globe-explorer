@@ -44,8 +44,13 @@ describe('circuits serverless API handlers', () => {
     expect(res.body.ok).toBe(true)
     expect(res.body.data).toHaveLength(circuitSeed.length)
     expect(res.body.data[0]).toHaveProperty('chineseName')
-    expect(res.body.meta).toMatchObject({ source: 'static-seed', season: 2026, count: circuitSeed.length })
+    expect(res.body.meta).toMatchObject({ source: 'static-seed', season: 2026, count: res.body.data.length })
+    expect(res.body.meta.count).toBe(23)
     expect(res.body.data.map((circuit) => circuit.circuitId)).toEqual(circuitSeed.map((circuit) => circuit.circuitId))
+    expect(res.body.data.map((circuit) => circuit.circuitId)).not.toContain('jeddah')
+    expect(res.body.data.map((circuit) => circuit.circuitId)).not.toContain('bahrain')
+    expect(res.body.data.find((circuit) => circuit.circuitId === 'sepang')).toMatchObject({ seasonRound: 16 })
+    expect(res.body.data.find((circuit) => circuit.circuitId === 'marina_bay')).toMatchObject({ seasonRound: 17 })
   })
 
   it('returns one circuit detail from GET /api/circuits/:circuitId', async () => {
@@ -105,8 +110,9 @@ describe('circuits serverless API handlers', () => {
     expect(calendar.body.data).toMatchObject({
       circuitId: 'marina_bay',
       season: 2026,
+      round: 17,
       raceName: '新加坡大奖赛',
-      raceStatus: '未开始',
+      raceStatus: '已完赛',
     })
 
     expect(aiInsight.statusCode).toBe(200)

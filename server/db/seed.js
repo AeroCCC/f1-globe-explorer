@@ -6,10 +6,18 @@ import { query } from './client.js'
 
 export async function seedCircuits(repository = createCircuitRepository(query)) {
   await repository.upsertCircuits(circuitSeed)
-  return circuitSeed.length
+  const demotedCircuitIds = await repository.demoteStaleCurrentSeasonCircuits(
+    circuitSeed.map((circuit) => circuit.circuitId),
+  )
+
+  return {
+    seeded: circuitSeed.length,
+    demotedCircuitIds,
+  }
 }
 
 if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const count = await seedCircuits()
-  console.log(`Seeded ${count} circuit(s).`)
+  const { seeded, demotedCircuitIds } = await seedCircuits()
+  console.log(`Seeded ${seeded} circuit(s).`)
+  console.log(`Demoted ${demotedCircuitIds.length} stale current-season circuit(s).`)
 }

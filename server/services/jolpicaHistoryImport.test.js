@@ -33,10 +33,23 @@ const racePayload = {
 }
 
 describe('Jolpica history import service', () => {
-  it('keeps a Jolpica mapping or explicit unavailable reason for every current seed circuit', () => {
-    const coveredCircuitIds = [...Object.keys(JOLPICA_CIRCUIT_IDS), ...Object.keys(JOLPICA_UNAVAILABLE_CIRCUITS)]
+  it('covers every current seed circuit and keeps Sepang history separate from Sakhir', () => {
+    const seedIds = circuitSeed.map((circuit) => circuit.circuitId)
+    const coveredCircuitIds = new Set([
+      ...Object.keys(JOLPICA_CIRCUIT_IDS),
+      ...Object.keys(JOLPICA_UNAVAILABLE_CIRCUITS),
+    ])
 
-    expect(coveredCircuitIds.sort()).toEqual(circuitSeed.map((circuit) => circuit.circuitId).sort())
+    for (const circuitId of seedIds) {
+      expect(coveredCircuitIds.has(circuitId), circuitId).toBe(true)
+    }
+
+    expect(JOLPICA_CIRCUIT_IDS.sepang).toBe('sepang')
+    expect(JOLPICA_UNAVAILABLE_CIRCUITS).not.toHaveProperty('sepang')
+    expect(JOLPICA_CIRCUIT_IDS.bahrain).toBe('bahrain')
+    expect(JOLPICA_CIRCUIT_IDS.jeddah).toBe('jeddah')
+    expect(seedIds).not.toContain('bahrain')
+    expect(seedIds).not.toContain('jeddah')
     expect(JOLPICA_UNAVAILABLE_CIRCUITS.madring).toContain('2026 new venue')
   })
 

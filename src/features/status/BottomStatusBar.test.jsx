@@ -6,7 +6,7 @@ describe('BottomStatusBar', () => {
   it('communicates the actual data source and connection state in the desktop status bar', () => {
     const html = renderToStaticMarkup(
       <BottomStatusBar
-        circuitCount={24}
+        circuitCount={23}
         selectedCircuit={{ shortDisplayGrandPrixName: '新加坡站' }}
         dataSource="database"
         connectionStatus="ready"
@@ -18,13 +18,13 @@ describe('BottomStatusBar', () => {
     expect(html).toContain('数据库')
     expect(html).toContain('DeepSeek')
     expect(html).toContain('在线就绪')
-    expect(html).toContain('已加载赛道：<strong>24</strong>')
+    expect(html).toContain('已加载赛道：<strong>23</strong>')
   })
 
   it('shows a fallback state when the frontend is using static seed data', () => {
     const html = renderToStaticMarkup(
       <BottomStatusBar
-        circuitCount={24}
+        circuitCount={23}
         selectedCircuit={null}
         dataSource="static-seed"
         connectionStatus="fallback"
@@ -35,6 +35,6 @@ describe('BottomStatusBar', () => {
 
     expect(html).toContain('静态种子')
     expect(html).toContain('本地兜底')
-    expect(html).toContain('已加载赛道：<strong>24</strong>')
+    expect(html).toContain('已加载赛道：<strong>23</strong>')
   })
 })

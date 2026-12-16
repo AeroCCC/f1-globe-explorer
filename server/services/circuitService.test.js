@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { circuitSeed } from '../../src/features/circuits/circuitSeed'
-import { listCircuits, getCircuitDetail, getCircuitHistory } from './circuitService'
+import { listCircuits, getCircuitDetail, getCircuitHistory, getCircuitCalendar } from './circuitService'
 
 describe('circuit service database integration boundary', () => {
   it('uses database results when a repository is available', async () => {
@@ -37,9 +37,58 @@ describe('circuit service database integration boundary', () => {
     expect(result.meta.fallbackReason).toBe('database unavailable')
     expect(result.meta).toMatchObject({
       season: 2026,
-      count: circuitSeed.length,
+      count: result.data.length,
     })
     expect(result.data).toHaveLength(circuitSeed.length)
+    expect(result.data.every((circuit) => circuit.isCurrentSeason)).toBe(true)
+  })
+
+  it('returns only current-season database rows and counts that filtered list', async () => {
+    const current = { ...circuitSeed[0], isCurrentSeason: true }
+    const stale = {
+      ...circuitSeed[0],
+      circuitId: 'jeddah',
+      displayName: '过期吉达',
+      isCurrentSeason: false,
+    }
+    const repository = {
+      listCircuits: async () => [stale, current],
+    }
+
+    const result = await listCircuits({ repository, useDatabase: true })
+
+    expect(result.meta.source).toBe('database')
+    expect(result.data.map((circuit) => circuit.circuitId)).toEqual([current.circuitId])
+    expect(result.meta.count).toBe(result.data.length)
+    expect(result.meta.count).toBe(1)
+  })
+
+  it('filters non-current circuits out of the static-seed fallback', async () => {
+    const result = await listCircuits({
+      useDatabase: false,
+      staticCircuits: [
+        { ...circuitSeed[0], circuitId: 'sepang', isCurrentSeason: true, displayName: '雪邦国际赛道' },
+        { ...circuitSeed[0], circuitId: 'bahrain', isCurrentSeason: false, displayName: '巴林国际赛道' },
+      ],
+    })
+
+    expect(result.meta.source).toBe('static-seed')
+    expect(result.data.map((circuit) => circuit.circuitId)).toEqual(['sepang'])
+    expect(result.meta.count).toBe(result.data.length)
+    expect(result.meta.count).toBe(1)
+  })
+
+  it('aligns every published calendar round with the circuit season round', () => {
+    for (const circuit of circuitSeed) {
+      const calendar = getCircuitCalendar(circuit.circuitId)
+
+      expect(calendar.meta.source).toBe('static-seed')
+      expect(calendar.data.round).toBe(circuit.seasonRound)
+      expect(calendar.data.season).toBe(2026)
+      expect(calendar.data.raceStatus).toBe('已完赛')
+      expect(calendar.data.dateRange).not.toBe('待公布')
+      expect(calendar.data.raceDate).not.toBe('待公布')
+    }
   })
 
   it('uses database detail results before static seed data', async () => {

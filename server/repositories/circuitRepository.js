@@ -38,7 +38,8 @@ export function createCircuitRepository(query) {
       const rows = await query(
         `SELECT ${selectColumns}
          FROM circuits
-         ORDER BY is_current_season DESC, season_round ASC NULLS LAST, region ASC, display_grand_prix_name ASC`,
+         WHERE is_current_season = TRUE
+         ORDER BY season_round ASC NULLS LAST, region ASC, display_grand_prix_name ASC`,
       )
       return rows.map(mapCircuitRowToDto)
     },
@@ -52,6 +53,24 @@ export function createCircuitRepository(query) {
         [circuitId],
       )
       return rows[0] ? mapCircuitRowToDto(rows[0]) : null
+    },
+
+    async demoteStaleCurrentSeasonCircuits(currentCircuitIds) {
+      if (currentCircuitIds.length === 0) {
+        return []
+      }
+
+      const placeholders = currentCircuitIds.map((_, index) => `$${index + 1}`).join(', ')
+      const rows = await query(
+        `UPDATE circuits
+         SET is_current_season = FALSE, updated_at = NOW()
+         WHERE is_current_season = TRUE
+           AND circuit_id NOT IN (${placeholders})
+         RETURNING circuit_id`,
+        currentCircuitIds,
+      )
+
+      return rows.map((row) => row.circuit_id)
     },
 
     async upsertCircuits(circuits) {

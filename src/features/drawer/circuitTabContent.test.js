@@ -31,11 +31,11 @@ describe('getCircuitTabModel', () => {
     expect(getCircuitTabModel(marinaBay, 'calendar')).toMatchObject({
       status: 'ready',
       season: 2026,
-      round: 15,
+      round: 17,
       raceName: '新加坡大奖赛',
       dateRange: '2026-10-09 至 2026-10-11',
       location: '新加坡，新加坡',
-      raceStatus: '未开始',
+      raceStatus: '已完赛',
     })
   })
 
