@@ -1,12 +1,14 @@
-import { Euler, PerspectiveCamera, Quaternion, Vector3 } from 'three'
+import { Euler, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { OrbitControls } from 'three-stdlib'
 import { describe, expect, it } from 'vitest'
+import { getFocusedGlobeRotation, latLngToVector3 } from './geo'
 import {
   getEarthRotationPreservingView,
   getNextFocusedCircuitId,
   getRefocusCameraPosition,
   refocusGlobeOnCircuit,
   resetGlobeCamera,
+  stepFocusQuaternion,
 } from './globeFocus'
 
 describe('globe focus state', () => {
@@ -143,6 +145,74 @@ describe('OrbitControls refocus', () => {
     expect(camera.position.distanceTo(controls.target)).toBeCloseTo(3.2, 4)
     controls.dispose()
   })
+
+  it('restores damping when flushing inertia throws', () => {
+    const controls = {
+      enableDamping: true,
+      minDistance: 3.2,
+      maxDistance: 8,
+      target: { x: 0, y: 0, z: 0, set() {} },
+      update() {
+        throw new Error('orbit update failed')
+      },
+    }
+    const camera = {
+      position: { x: 0, y: 0.1, z: 6.05, set() {} },
+      up: { set() {} },
+      lookAt() {},
+      updateProjectionMatrix() {},
+    }
+
+    expect(() => resetGlobeCamera(camera, controls, HOME)).toThrow('orbit update failed')
+    expect(controls.enableDamping).toBe(true)
+  })
+})
+
+describe('marina bay focus animation', () => {
+  it('converges a longitude past 90 degrees toward the camera without swinging behind the globe', () => {
+    const latitude = 1.2914
+    const longitude = 103.864
+    const targetRotation = getFocusedGlobeRotation(latitude, longitude)
+    const earth = new Object3D()
+    earth.rotation.set(targetRotation[0], targetRotation[1], targetRotation[2])
+
+    const dragged = new Vector3(...HOME).applyAxisAngle(new Vector3(0, 1, 0), (23.8 * Math.PI) / 180)
+    const camera = {
+      position: dragged,
+      up: new Vector3(0, 1, 0),
+      lookAt() {},
+      updateProjectionMatrix() {},
+    }
+    const controls = {
+      enableDamping: true,
+      minDistance: 3.2,
+      maxDistance: 8,
+      target: new Vector3(),
+      update() {},
+    }
+
+    expect(refocusGlobeOnCircuit(earth, camera, controls, HOME)).toBe(true)
+
+    const angles = [circuitToCameraAngle(earth.quaternion, latitude, longitude, camera.position)]
+    for (let frame = 0; frame < 240 && angles.at(-1) > 1e-3; frame += 1) {
+      stepFocusQuaternion(earth.quaternion, targetRotation, 1 / 60, 3.8)
+      angles.push(circuitToCameraAngle(earth.quaternion, latitude, longitude, camera.position))
+    }
+
+    const focused = new Object3D()
+    focused.rotation.set(targetRotation[0], targetRotation[1], targetRotation[2])
+    const focusedAngle = circuitToCameraAngle(focused.quaternion, latitude, longitude, camera.position)
+
+    expect(angles[0]).toBeGreaterThan(0.3)
+    expect(angles[0]).toBeLessThan(Math.PI / 2)
+    expect(Math.max(...angles)).toBe(angles[0])
+    for (let index = 1; index < angles.length; index += 1) {
+      expect(angles[index]).toBeLessThan(angles[index - 1])
+    }
+    expect(angles.some((angle) => angle > Math.PI / 2)).toBe(false)
+    expect(focusedAngle).toBeLessThan(0.02)
+    expect(angles.at(-1)).toBeCloseTo(focusedAngle, 4)
+  })
 })
 
 const HOME = [0, 0.1, 6.05]
@@ -153,6 +223,13 @@ function homeDirection() {
 
 function positionDistance(position) {
   return Math.hypot(position[0], position[1], position[2])
+}
+
+function circuitToCameraAngle(quaternion, latitude, longitude, cameraPosition) {
+  const worldPoint = new Vector3(...latLngToVector3(latitude, longitude, 1)).normalize()
+  worldPoint.applyQuaternion(quaternion)
+  const cameraFacing = new Vector3(cameraPosition.x, cameraPosition.y, cameraPosition.z).normalize()
+  return worldPoint.angleTo(cameraFacing)
 }
 
 function facingLocalPoint(rotation, cameraPosition) {

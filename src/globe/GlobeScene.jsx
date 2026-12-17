@@ -9,7 +9,7 @@ import {
 } from './globeConfig'
 import { GlobeMarker } from './GlobeMarker'
 import { getFocusedGlobeRotation } from './geo'
-import { refocusGlobeOnCircuit } from './globeFocus'
+import { refocusGlobeOnCircuit, stepFocusQuaternion } from './globeFocus'
 
 function Earth({
   earthRef,
@@ -42,10 +42,8 @@ function Earth({
   ])
 
   useFrame((_, delta) => {
-    if (earthRef.current && targetRotation) {
-      earthRef.current.rotation.x = dampAngle(earthRef.current.rotation.x, targetRotation[0], delta, 3.8)
-      earthRef.current.rotation.y = dampAngle(earthRef.current.rotation.y, targetRotation[1], delta, 3.8)
-      earthRef.current.rotation.z = dampAngle(earthRef.current.rotation.z, targetRotation[2], delta, 3.8)
+    if (earthRef.current?.quaternion && targetRotation) {
+      stepFocusQuaternion(earthRef.current.quaternion, targetRotation, delta, 3.8)
     }
 
     if (cloudsRef.current) {
@@ -102,11 +100,6 @@ function Earth({
       })}
     </group>
   )
-}
-
-function dampAngle(current, target, delta, lambda) {
-  const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current))
-  return current + diff * (1 - Math.exp(-lambda * delta))
 }
 
 function SceneLights() {

@@ -20,6 +20,19 @@ function readOrbitTarget(controls) {
   return [target.x, target.y, target.z]
 }
 
+const focusStepEuler = new Euler()
+const focusStepTarget = new Quaternion()
+const preservedViewEuler = new Euler()
+const preservedViewQuaternion = new Quaternion()
+const homeView = new Vector3()
+const currentView = new Vector3()
+const homeLook = new Quaternion()
+const currentLook = new Quaternion()
+const orbitDelta = new Quaternion()
+const lookAtMatrix = new Matrix4()
+const lookAtTarget = new Vector3()
+const lookAtUp = new Vector3(0, 1, 0)
+
 // three-stdlib OrbitControls stores sphericalDelta, panOffset, and scale inside the
 // update() closure. With damping disabled, one update applies any pending delta and
 // then zeroes those values. The private fields on three's own controls build are absent here.
@@ -27,8 +40,11 @@ function flushOrbitInertia(controls) {
   if (!controls || typeof controls.update !== 'function' || !('enableDamping' in controls)) return
   const wasDampingEnabled = controls.enableDamping
   controls.enableDamping = false
-  controls.update()
-  controls.enableDamping = wasDampingEnabled
+  try {
+    controls.update()
+  } finally {
+    controls.enableDamping = wasDampingEnabled
+  }
 }
 
 export function getRefocusCameraPosition(currentPosition, homePosition, target = [0, 0, 0], limits = {}) {
@@ -50,30 +66,51 @@ export function getRefocusCameraPosition(currentPosition, homePosition, target =
   ]
 }
 
+function cameraDirectionsMatch(cameraPosition, homePosition) {
+  homeView.set(homePosition[0], homePosition[1], homePosition[2])
+  currentView.set(cameraPosition[0], cameraPosition[1], cameraPosition[2])
+  if (homeView.lengthSq() < 1e-8 || currentView.lengthSq() < 1e-8) return true
+  return homeView.normalize().dot(currentView.normalize()) > 1 - 1e-4
+}
+
+function lookQuaternion(position, target) {
+  lookAtMatrix.lookAt(position, lookAtTarget, lookAtUp)
+  return target.setFromRotationMatrix(lookAtMatrix)
+}
+
+export function getEarthQuaternionPreservingView(earthQuaternion, cameraPosition, homePosition, target = preservedViewQuaternion) {
+  if (cameraDirectionsMatch(cameraPosition, homePosition)) {
+    return target.copy(earthQuaternion)
+  }
+
+  homeView.set(homePosition[0], homePosition[1], homePosition[2])
+  currentView.set(cameraPosition[0], cameraPosition[1], cameraPosition[2])
+  lookQuaternion(homeView, homeLook)
+  lookQuaternion(currentView, currentLook)
+  orbitDelta.copy(currentLook).multiply(homeLook.invert())
+  return target.copy(earthQuaternion).premultiply(orbitDelta.invert())
+}
+
 export function getEarthRotationPreservingView(earthRotation, cameraPosition, homePosition) {
-  const home = new Vector3(homePosition[0], homePosition[1], homePosition[2])
-  const current = new Vector3(cameraPosition[0], cameraPosition[1], cameraPosition[2])
-  if (home.lengthSq() < 1e-8 || current.lengthSq() < 1e-8) {
+  if (cameraDirectionsMatch(cameraPosition, homePosition)) {
     return [earthRotation[0], earthRotation[1], earthRotation[2]]
   }
 
-  if (home.clone().normalize().dot(current.clone().normalize()) > 1 - 1e-4) {
-    return [earthRotation[0], earthRotation[1], earthRotation[2]]
-  }
+  preservedViewEuler.set(earthRotation[0], earthRotation[1], earthRotation[2], 'XYZ')
+  const baked = getEarthQuaternionPreservingView(
+    preservedViewQuaternion.setFromEuler(preservedViewEuler),
+    cameraPosition,
+    homePosition,
+  )
+  preservedViewEuler.setFromQuaternion(baked, 'XYZ')
+  return [preservedViewEuler.x, preservedViewEuler.y, preservedViewEuler.z]
+}
 
-  const homeQuaternion = new Quaternion().setFromRotationMatrix(
-    new Matrix4().lookAt(home, new Vector3(0, 0, 0), new Vector3(0, 1, 0)),
-  )
-  const currentQuaternion = new Quaternion().setFromRotationMatrix(
-    new Matrix4().lookAt(current, new Vector3(0, 0, 0), new Vector3(0, 1, 0)),
-  )
-  const orbit = currentQuaternion.multiply(homeQuaternion.invert())
-  const earthQuaternion = new Quaternion().setFromEuler(
-    new Euler(earthRotation[0], earthRotation[1], earthRotation[2], 'XYZ'),
-  )
-  earthQuaternion.premultiply(orbit.invert())
-  const euler = new Euler().setFromQuaternion(earthQuaternion, 'XYZ')
-  return [euler.x, euler.y, euler.z]
+export function stepFocusQuaternion(quaternion, targetRotation, delta, lambda = 3.8) {
+  focusStepEuler.set(targetRotation[0], targetRotation[1], targetRotation[2], 'XYZ')
+  focusStepTarget.setFromEuler(focusStepEuler)
+  quaternion.slerp(focusStepTarget, 1 - Math.exp(-lambda * delta))
+  return quaternion
 }
 
 export function resetGlobeCamera(camera, controls, homePosition = [0, 0.1, 6.05]) {
@@ -96,15 +133,31 @@ export function resetGlobeCamera(camera, controls, homePosition = [0, 0.1, 6.05]
   flushOrbitInertia(controls)
 }
 
+function readEarthQuaternion(earth) {
+  if (earth.quaternion?.isQuaternion) return earth.quaternion
+  preservedViewEuler.set(earth.rotation.x, earth.rotation.y, earth.rotation.z, 'XYZ')
+  return preservedViewQuaternion.setFromEuler(preservedViewEuler)
+}
+
+function writeEarthOrientation(earth, quaternion) {
+  if (earth.quaternion?.isQuaternion) {
+    if (earth.quaternion !== quaternion) earth.quaternion.copy(quaternion)
+    return
+  }
+
+  preservedViewEuler.setFromQuaternion(quaternion, 'XYZ')
+  earth.rotation.set?.(preservedViewEuler.x, preservedViewEuler.y, preservedViewEuler.z)
+}
+
 export function refocusGlobeOnCircuit(earth, camera, controls, homePosition) {
   if (!earth?.rotation || !camera?.position || !homePosition) return false
 
-  const baked = getEarthRotationPreservingView(
-    [earth.rotation.x, earth.rotation.y, earth.rotation.z],
+  const baked = getEarthQuaternionPreservingView(
+    readEarthQuaternion(earth),
     [camera.position.x, camera.position.y, camera.position.z],
     homePosition,
   )
-  earth.rotation.set?.(baked[0], baked[1], baked[2])
+  writeEarthOrientation(earth, baked)
   resetGlobeCamera(camera, controls, homePosition)
   return true
 }
