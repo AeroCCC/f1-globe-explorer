@@ -9,9 +9,17 @@ import {
 } from './globeConfig'
 import { GlobeMarker } from './GlobeMarker'
 import { getFocusedGlobeRotation } from './geo'
+import { refocusGlobeOnCircuit } from './globeFocus'
 
-function Earth({ circuits, selectedCircuitId, focusedCircuitId, hoveredCircuitId, onHoverCircuit, onSelectCircuit }) {
-  const earthRef = useRef()
+function Earth({
+  earthRef,
+  circuits,
+  selectedCircuitId,
+  focusedCircuitId,
+  hoveredCircuitId,
+  onHoverCircuit,
+  onSelectCircuit,
+}) {
   const cloudsRef = useRef()
   const { size } = useThree()
   const globeScale = getGlobeScaleForViewport(size.width, size.height)
@@ -114,6 +122,27 @@ function SceneLights() {
   )
 }
 
+function GlobeFocusController({ earthRef, focusedCircuitId }) {
+  const camera = useThree((state) => state.camera)
+  const controls = useThree((state) => state.controls)
+  const previousFocusedCircuitId = useRef(focusedCircuitId)
+
+  useFrame(() => {
+    if (previousFocusedCircuitId.current === focusedCircuitId) return
+    if (focusedCircuitId && (!earthRef.current || !controls)) return
+
+    // OrbitControls moves the camera. Circuit focus rotates the earth against the
+    // default camera, so a new focus bakes that orbit into the earth and eases back.
+    if (focusedCircuitId && earthRef.current) {
+      refocusGlobeOnCircuit(earthRef.current, camera, controls, getCameraPositionForViewport())
+    }
+
+    previousFocusedCircuitId.current = focusedCircuitId
+  }, -2)
+
+  return null
+}
+
 function ResponsiveCamera() {
   const { camera, size } = useThree()
 
@@ -136,6 +165,8 @@ export function GlobeScene({
   onSelectCircuit,
   onUserControlGlobe,
 }) {
+  const earthRef = useRef(null)
+
   return (
     <Canvas
       className="globeCanvas"
@@ -151,6 +182,7 @@ export function GlobeScene({
 
       <Suspense fallback={null}>
         <Earth
+          earthRef={earthRef}
           circuits={circuits}
           selectedCircuitId={selectedCircuitId}
           focusedCircuitId={focusedCircuitId}
@@ -173,6 +205,7 @@ export function GlobeScene({
         maxDistance={globeConfig.controls.maxDistance}
         onStart={onUserControlGlobe}
       />
+      <GlobeFocusController earthRef={earthRef} focusedCircuitId={focusedCircuitId} />
     </Canvas>
   )
 }

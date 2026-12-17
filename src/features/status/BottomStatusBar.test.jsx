@@ -37,4 +37,39 @@ describe('BottomStatusBar', () => {
     expect(html).toContain('本地兜底')
     expect(html).toContain('已加载赛道：<strong>23</strong>')
   })
+
+  it('renders a circuit search trigger beside the selected circuit', () => {
+    const html = renderToStaticMarkup(
+      <BottomStatusBar
+        circuitCount={23}
+        selectedCircuit={{ shortDisplayGrandPrixName: '新加坡站' }}
+        dataSource="database"
+        connectionStatus="ready"
+        drawerOpen={false}
+        onSelectedClick={() => {}}
+        onSearchClick={() => {}}
+        searchShortcutLabel="Ctrl+K"
+      />,
+    )
+
+    expect(html).toContain('搜索赛道')
+    expect(html).toContain('Ctrl+K')
+    expect(html).toContain('aria-keyshortcuts="Control+K Meta+K"')
+    expect(html).toContain('type="button"')
+  })
+
+  it('shows the macOS shortcut label when the status bar is told it is on macOS', () => {
+    const html = renderToStaticMarkup(
+      <BottomStatusBar
+        circuitCount={23}
+        selectedCircuit={null}
+        drawerOpen={false}
+        onSelectedClick={() => {}}
+        searchShortcutLabel="⌘K"
+      />,
+    )
+
+    expect(html).toContain('搜索赛道')
+    expect(html).toContain('⌘K')
+  })
 })

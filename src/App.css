@@ -676,3 +676,177 @@
   background: #19c37d;
   box-shadow: 0 0 12px rgba(25, 195, 125, 0.8);
 }
+
+.circuitSearchBackdrop {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  background: rgba(5, 9, 20, 0.38);
+}
+
+.circuitSearchModal {
+  width: min(560px, calc(100% - 48px));
+  margin: clamp(72px, 12vh, 128px) auto 0;
+  overflow: hidden;
+  border: 1px solid rgba(247, 251, 255, 0.2);
+  border-radius: 4px;
+  background: rgba(5, 9, 20, 0.8);
+  color: #f7fbff;
+  backdrop-filter: blur(20px);
+}
+
+.circuitSearchModal::before {
+  display: block;
+  height: 2px;
+  content: "";
+  background: #e10600;
+}
+
+.circuitSearchHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 0;
+}
+
+.circuitSearchHeader p {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.circuitSearchShortcut {
+  padding: 4px 8px;
+  border: 1px solid rgba(225, 6, 0, 0.5);
+  border-radius: 999px;
+  background: rgba(225, 6, 0, 0.12);
+  color: #ffb4a8;
+  font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+.circuitSearchForm {
+  padding: 12px 16px 10px;
+}
+
+.circuitSearchInput {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.2);
+  color: #f7fbff;
+  font: inherit;
+  font-size: 16px;
+}
+
+.circuitSearchInput::placeholder {
+  color: rgba(233, 188, 181, 0.72);
+}
+
+.circuitSearchInput:focus {
+  border-color: #e10600;
+  outline: none;
+}
+
+.circuitSearchResults {
+  max-height: min(420px, 52vh);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.circuitSearchOption {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.circuitSearchOption.isActive {
+  background: rgba(225, 6, 0, 0.16);
+  box-shadow: inset 2px 0 0 #e10600;
+}
+
+.circuitSearchBadge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #e10600;
+  color: #fff;
+  font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.circuitSearchOptionText {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.circuitSearchOptionText strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.circuitSearchOptionText span {
+  overflow: hidden;
+  color: #e9bcb5;
+  font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.circuitSearchEmpty {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 8px 16px 18px;
+}
+
+.circuitSearchEmpty p {
+  margin: 0;
+  color: #e9bcb5;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.circuitSearchClear {
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  background: transparent;
+  color: #f7fbff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.circuitSearchClear:hover,
+.circuitSearchClear:focus-visible {
+  border-color: #e10600;
+  outline: none;
+}

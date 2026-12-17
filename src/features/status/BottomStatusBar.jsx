@@ -1,3 +1,4 @@
+import { readCircuitSearchShortcutLabel } from '../app-state/useCircuitSearch'
 import { CURRENT_SEASON } from '../circuits/circuitSeed'
 
 const dataSourceLabels = {
@@ -21,9 +22,12 @@ export function BottomStatusBar({
   connectionStatus = 'fallback',
   drawerOpen,
   onSelectedClick,
+  onSearchClick,
+  searchShortcutLabel,
 }) {
   const dataLabel = dataSourceLabels[dataSource] ?? dataSource
   const statusLabel = connectionStatusLabels[connectionStatus] ?? connectionStatus
+  const shortcutLabel = searchShortcutLabel || readCircuitSearchShortcutLabel()
 
   return (
     <footer className="bottomStatusBar" aria-label="应用状态">
@@ -34,6 +38,9 @@ export function BottomStatusBar({
       <span>
         已加载赛道：<strong>{circuitCount}</strong>
       </span>
+      <button className="selectedStatus" type="button" onClick={onSearchClick} aria-keyshortcuts="Control+K Meta+K">
+        搜索赛道 <strong>{shortcutLabel}</strong>
+      </button>
       <button
         className="selectedStatus"
         type="button"

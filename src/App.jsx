@@ -1,9 +1,11 @@
 import { GlobeScene } from './globe/GlobeScene'
 import { useCircuitTabResources } from './features/app-state/useCircuitTabResources'
 import { useCircuitsResource } from './features/app-state/useCircuitsResource'
+import { useCircuitSearch } from './features/app-state/useCircuitSearch'
 import { useGlobeSelection } from './features/app-state/useGlobeSelection'
 import { useSelectedCircuit } from './features/app-state/useSelectedCircuit'
 import { CircuitDrawer } from './features/drawer/CircuitDrawer'
+import { CircuitSearchModal } from './features/search/CircuitSearchModal'
 import { BottomStatusBar } from './features/status/BottomStatusBar'
 import './App.css'
 
@@ -23,6 +25,11 @@ function App() {
     selection.selectCircuit(circuitId)
     globeSelection.focusCircuit(circuitId)
   }
+
+  const circuitSearch = useCircuitSearch({
+    circuits: circuitsResource.circuits,
+    onSelectCircuit: handleSelectCircuit,
+  })
 
   return (
     <main className="appShell">
@@ -53,6 +60,22 @@ function App() {
         onClose={selection.closeDrawer}
       />
 
+      <CircuitSearchModal
+        open={circuitSearch.open}
+        query={circuitSearch.query}
+        results={circuitSearch.results}
+        highlightedIndex={circuitSearch.highlightedIndex}
+        shortcutLabel={circuitSearch.shortcutLabel}
+        onQueryChange={circuitSearch.setQuery}
+        onClearQuery={circuitSearch.clearQuery}
+        onHighlight={circuitSearch.highlightResult}
+        onSelect={circuitSearch.selectCircuit}
+        onClose={circuitSearch.closeSearch}
+        onCompositionStart={() => circuitSearch.setComposing(true)}
+        onCompositionEnd={() => circuitSearch.setComposing(false)}
+        onKeyDown={circuitSearch.handleKeyDown}
+      />
+
       <BottomStatusBar
         circuitCount={circuitsResource.circuits.length}
         selectedCircuit={tabResources.selectedCircuit}
@@ -60,6 +83,8 @@ function App() {
         connectionStatus={circuitsResource.statusSnapshot.connectionStatus}
         drawerOpen={selection.drawerOpen}
         onSelectedClick={selection.openDrawer}
+        onSearchClick={circuitSearch.openSearch}
+        searchShortcutLabel={circuitSearch.shortcutLabel}
       />
     </main>
   )
