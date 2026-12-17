@@ -157,7 +157,7 @@ F1 Globe Explorer 是一个基于 React、Vite、React Three Fiber 与 Node Serv
 
 ```text
 当前赛季：2026
-已加载赛道：24
+已加载赛道：23
 当前选中：Singapore GP
 数据源：Jolpica / OpenF1 / DeepSeek
 状态：已连接
@@ -391,7 +391,7 @@ Generate AI insight
 
 ```text
 Season: 2026
-Circuits loaded: 24
+Circuits loaded: 23
 Selected: Singapore GP
 Data: Jolpica / OpenF1
 Status: Connected
@@ -504,7 +504,7 @@ Fixed at bottom, height around 56px.
 Dark translucent background with thin top border.
 Content:
 - Season: 2026
-- Circuits loaded: 24
+- Circuits loaded: 23
 - Selected: Singapore GP
 - Data: Jolpica / OpenF1
 - Status: Connected with green dot
