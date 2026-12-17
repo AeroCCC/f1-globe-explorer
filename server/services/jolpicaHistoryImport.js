@@ -37,6 +37,15 @@ export const JOLPICA_UNAVAILABLE_CIRCUITS = {
 }
 
 const PAGE_LIMIT = 100
+// Short gap so a back-to-back history import does not trip Jolpica's burst limit
+// (production failed on the 21st immediate request, lusail -> losail).
+const HISTORY_IMPORT_REQUEST_SPACING_MS = 300
+
+function delay(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+}
 
 export async function importCircuitHistories({
   circuits = circuitSeed,
@@ -44,12 +53,22 @@ export async function importCircuitHistories({
   unavailableCircuitReasons = JOLPICA_UNAVAILABLE_CIRCUITS,
   jolpicaClient = createJolpicaClient(),
   raceRepository = createRaceRepository(query),
+  sleep = delay,
+  requestSpacingMs = HISTORY_IMPORT_REQUEST_SPACING_MS,
 } = {}) {
   const summary = {
     importedRaces: 0,
     circuits: [],
     skipped: [],
     errors: [],
+  }
+  let jolpicaRequestCount = 0
+
+  async function awaitRequestSpacing() {
+    if (jolpicaRequestCount > 0 && requestSpacingMs > 0) {
+      await sleep(requestSpacingMs)
+    }
+    jolpicaRequestCount += 1
   }
 
   for (const circuit of circuits) {
@@ -66,7 +85,7 @@ export async function importCircuitHistories({
     }
 
     try {
-      const races = await fetchAllWinnerRaces(jolpicaClient, jolpicaCircuitId)
+      const races = await fetchAllWinnerRaces(jolpicaClient, jolpicaCircuitId, awaitRequestSpacing)
       const records = buildHistoricalWinnerRecords(circuit.circuitId, races)
 
       if (typeof raceRepository.upsertRaceWinners === 'function') {
@@ -99,11 +118,12 @@ export function buildHistoricalWinnerRecords(circuitId, races) {
   return races.map((race) => mapRaceToWinnerRecord(circuitId, race)).filter(Boolean)
 }
 
-async function fetchAllWinnerRaces(jolpicaClient, jolpicaCircuitId) {
+async function fetchAllWinnerRaces(jolpicaClient, jolpicaCircuitId, awaitRequestSpacing) {
   const races = []
   let offset = 0
 
   while (true) {
+    await awaitRequestSpacing()
     const payload = await jolpicaClient.getCircuitWinnerResults(jolpicaCircuitId, {
       limit: PAGE_LIMIT,
       offset,

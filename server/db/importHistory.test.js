@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { createJolpicaClient } from '../clients/jolpicaClient.js'
+import { importCircuitHistories } from '../services/jolpicaHistoryImport.js'
 import { executeHistoryImport, runHistoryImport } from './importHistory'
 
 describe('history import CLI entry', () => {
@@ -54,5 +56,45 @@ describe('history import CLI entry', () => {
     expect(exitCode).toBe(0)
     expect(exitCodes).toEqual([0])
     expect(lines).toEqual([JSON.stringify(summary, null, 2)])
+  })
+
+  it('exits non-zero when Jolpica 429 retries are exhausted', async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: false,
+      status: 429,
+      headers: new Headers(),
+      json: async () => ({}),
+    }))
+    const lines = []
+
+    const exitCode = await executeHistoryImport({
+      importHistories: () =>
+        importCircuitHistories({
+          circuits: [{ circuitId: 'lusail' }],
+          circuitMap: { lusail: 'losail' },
+          unavailableCircuitReasons: {},
+          jolpicaClient: createJolpicaClient({
+            fetchImpl,
+            sleep: async () => {},
+            maxRetries: 2,
+            baseDelayMs: 25,
+            maxDelayMs: 30_000,
+          }),
+          raceRepository: { upsertRaceWinners: async () => {} },
+          requestSpacingMs: 0,
+        }),
+      log: (line) => lines.push(line),
+      setExitCode: () => {},
+    })
+
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+    expect(exitCode).not.toBe(0)
+    expect(JSON.parse(lines[0]).errors).toEqual([
+      {
+        circuitId: 'lusail',
+        jolpicaCircuitId: 'losail',
+        message: 'Jolpica request failed: 429',
+      },
+    ])
   })
 })
