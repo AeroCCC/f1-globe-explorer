@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { circuitSeed } from '../../src/features/circuits/circuitSeed'
 import {
   JOLPICA_CIRCUIT_IDS,
@@ -95,12 +95,15 @@ describe('Jolpica history import service', () => {
       },
     }
 
+    const sleep = vi.fn(async () => {})
     const result = await importCircuitHistories({
       circuits: [{ circuitId: 'marina_bay' }, { circuitId: 'madring' }],
       circuitMap: { marina_bay: 'marina_bay', madring: 'madring' },
       unavailableCircuitReasons: {},
       jolpicaClient,
       raceRepository,
+      sleep,
+      requestSpacingMs: 0,
     })
 
     expect(requested).toEqual([
@@ -110,6 +113,7 @@ describe('Jolpica history import service', () => {
       { jolpicaCircuitId: 'madring', limit: 100, offset: 100 },
     ])
     expect(imported).toHaveLength(202)
+    expect(sleep).not.toHaveBeenCalled()
     expect(result).toEqual({
       importedRaces: 202,
       circuits: [
@@ -151,5 +155,98 @@ describe('Jolpica history import service', () => {
       ],
       errors: [],
     })
+  })
+
+  it('waits between consecutive Jolpica requests, including paginated reads', async () => {
+    const requested = []
+    const jolpicaClient = {
+      getCircuitWinnerResults: async (jolpicaCircuitId, { offset }) => {
+        requested.push({ jolpicaCircuitId, offset })
+        const firstPage = offset === 0 && jolpicaCircuitId === 'losail'
+        return {
+          MRData: {
+            total: firstPage ? '101' : '1',
+            RaceTable: {
+              Races: firstPage ? Array.from({ length: 100 }, () => racePayload) : [racePayload],
+            },
+          },
+        }
+      },
+    }
+    const sleep = vi.fn(async () => {})
+
+    await importCircuitHistories({
+      circuits: [{ circuitId: 'lusail' }, { circuitId: 'madring' }, { circuitId: 'yas_marina' }],
+      circuitMap: { lusail: 'losail', yas_marina: 'yas_marina' },
+      unavailableCircuitReasons: {
+        madring: '2026 new venue; Jolpica/Ergast has no historical race winner results for this circuit yet',
+      },
+      jolpicaClient,
+      raceRepository: { upsertRaceWinners: async () => {} },
+      sleep,
+      requestSpacingMs: 300,
+    })
+
+    expect(requested).toEqual([
+      { jolpicaCircuitId: 'losail', offset: 0 },
+      { jolpicaCircuitId: 'losail', offset: 100 },
+      { jolpicaCircuitId: 'yas_marina', offset: 0 },
+    ])
+    expect(sleep.mock.calls.map(([delay]) => delay)).toEqual([300, 300])
+  })
+
+  it('uses the default polite spacing when history import does not override it', async () => {
+    const sleep = vi.fn(async () => {})
+
+    await importCircuitHistories({
+      circuits: [{ circuitId: 'lusail' }, { circuitId: 'yas_marina' }],
+      circuitMap: { lusail: 'losail', yas_marina: 'yas_marina' },
+      unavailableCircuitReasons: {},
+      jolpicaClient: {
+        getCircuitWinnerResults: async () => ({
+          MRData: { total: '0', RaceTable: { Races: [] } },
+        }),
+      },
+      raceRepository: { upsertRaceWinners: async () => {} },
+      sleep,
+    })
+
+    expect(sleep.mock.calls.map(([delay]) => delay)).toEqual([300])
+  })
+
+  it('still spaces the next request after a Jolpica call fails', async () => {
+    const requested = []
+    const sleep = vi.fn(async () => {})
+
+    const result = await importCircuitHistories({
+      circuits: [{ circuitId: 'lusail' }, { circuitId: 'yas_marina' }],
+      circuitMap: { lusail: 'losail', yas_marina: 'yas_marina' },
+      unavailableCircuitReasons: {},
+      jolpicaClient: {
+        getCircuitWinnerResults: async (jolpicaCircuitId) => {
+          requested.push(jolpicaCircuitId)
+          if (jolpicaCircuitId === 'losail') {
+            throw new Error('Jolpica request failed: 429')
+          }
+          return { MRData: { total: '0', RaceTable: { Races: [] } } }
+        },
+      },
+      raceRepository: { upsertRaceWinners: async () => {} },
+      sleep,
+      requestSpacingMs: 300,
+    })
+
+    expect(requested).toEqual(['losail', 'yas_marina'])
+    expect(sleep.mock.calls.map(([delay]) => delay)).toEqual([300])
+    expect(result.errors).toEqual([
+      {
+        circuitId: 'lusail',
+        jolpicaCircuitId: 'losail',
+        message: 'Jolpica request failed: 429',
+      },
+    ])
+    expect(result.circuits).toEqual([
+      { circuitId: 'yas_marina', jolpicaCircuitId: 'yas_marina', importedRaces: 0 },
+    ])
   })
 })
