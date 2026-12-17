@@ -12,12 +12,42 @@ export function getNextFocusedCircuitId(currentFocusedCircuitId, action) {
   return currentFocusedCircuitId
 }
 
-function clearOrbitInertia(controls) {
-  controls?._sphericalDelta?.set?.(0, 0, 0)
-  controls?._panOffset?.set?.(0, 0, 0)
-  if (controls && typeof controls === 'object' && '_scale' in controls) {
-    controls._scale = 1
+function readOrbitTarget(controls) {
+  const target = controls?.target
+  if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.y) || !Number.isFinite(target.z)) {
+    return [0, 0, 0]
   }
+  return [target.x, target.y, target.z]
+}
+
+// three-stdlib OrbitControls stores sphericalDelta, panOffset, and scale inside the
+// update() closure. With damping disabled, one update applies any pending delta and
+// then zeroes those values. The private fields on three's own controls build are absent here.
+function flushOrbitInertia(controls) {
+  if (!controls || typeof controls.update !== 'function' || !('enableDamping' in controls)) return
+  const wasDampingEnabled = controls.enableDamping
+  controls.enableDamping = false
+  controls.update()
+  controls.enableDamping = wasDampingEnabled
+}
+
+export function getRefocusCameraPosition(currentPosition, homePosition, target = [0, 0, 0], limits = {}) {
+  const targetVector = new Vector3(target[0] || 0, target[1] || 0, target[2] || 0)
+  const homeOffset = new Vector3(homePosition[0], homePosition[1], homePosition[2]).sub(targetVector)
+  const defaultDistance = homeOffset.length()
+  const defaultDirection = defaultDistance > 1e-8 ? homeOffset.multiplyScalar(1 / defaultDistance) : new Vector3(0, 0, 1)
+  const currentDistance = new Vector3(currentPosition[0], currentPosition[1], currentPosition[2]).distanceTo(targetVector)
+  let distance = Number.isFinite(currentDistance) && currentDistance > 0 ? currentDistance : defaultDistance
+  const minDistance = Number.isFinite(limits.minDistance) ? limits.minDistance : 0
+  const maxDistance = Number.isFinite(limits.maxDistance) ? limits.maxDistance : Number.POSITIVE_INFINITY
+  distance = Math.min(maxDistance, Math.max(minDistance, distance))
+  if (!Number.isFinite(distance) || distance <= 0) distance = defaultDistance
+
+  return [
+    targetVector.x + defaultDirection.x * distance,
+    targetVector.y + defaultDirection.y * distance,
+    targetVector.z + defaultDirection.z * distance,
+  ]
 }
 
 export function getEarthRotationPreservingView(earthRotation, cameraPosition, homePosition) {
@@ -46,20 +76,24 @@ export function getEarthRotationPreservingView(earthRotation, cameraPosition, ho
   return [euler.x, euler.y, euler.z]
 }
 
-export function resetGlobeCamera(camera, controls, position = [0, 0.1, 6.05]) {
-  clearOrbitInertia(controls)
-  if (typeof controls?.reset === 'function') {
-    controls.reset()
-    clearOrbitInertia(controls)
-  }
+export function resetGlobeCamera(camera, controls, homePosition = [0, 0.1, 6.05]) {
+  if (!camera?.position?.set || !homePosition) return
 
-  const [x, y, z] = position
-  camera?.position?.set?.(x, y, z)
-  camera?.up?.set?.(0, 1, 0)
-  camera?.lookAt?.(0, 0, 0)
-  camera?.updateProjectionMatrix?.()
-  controls?.target?.set?.(0, 0, 0)
-  controls?.update?.()
+  const target = readOrbitTarget(controls)
+  const nextPosition = getRefocusCameraPosition(
+    [camera.position.x, camera.position.y, camera.position.z],
+    homePosition,
+    target,
+    { minDistance: controls?.minDistance, maxDistance: controls?.maxDistance },
+  )
+
+  flushOrbitInertia(controls)
+  camera.position.set(nextPosition[0], nextPosition[1], nextPosition[2])
+  camera.up?.set?.(0, 1, 0)
+  camera.lookAt?.(target[0], target[1], target[2])
+  camera.updateProjectionMatrix?.()
+  controls?.target?.set?.(target[0], target[1], target[2])
+  flushOrbitInertia(controls)
 }
 
 export function refocusGlobeOnCircuit(earth, camera, controls, homePosition) {
