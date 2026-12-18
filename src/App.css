@@ -20,6 +20,22 @@
   pointer-events: none;
 }
 
+.brandSearchButton {
+  display: none;
+  pointer-events: auto;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(225, 6, 0, 0.55);
+  border-radius: 4px;
+  background: rgba(225, 6, 0, 0.14);
+  color: #f7fbff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -130,6 +146,10 @@
 
 .circuitDrawer.isOpen {
   transform: translateX(0);
+}
+
+.drawerBackdrop {
+  display: none;
 }
 
 .drawerTopRail {
@@ -710,6 +730,30 @@
   padding: 16px 16px 0;
 }
 
+.circuitSearchHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.circuitSearchClose {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f7fbff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.circuitSearchClose:hover,
+.circuitSearchClose:focus-visible {
+  border-color: rgba(225, 6, 0, 0.72);
+  outline: none;
+}
+
 .circuitSearchHeader p {
   margin: 0;
   font-size: 18px;
@@ -849,4 +893,174 @@
 .circuitSearchClear:focus-visible {
   border-color: #e10600;
   outline: none;
+}
+
+@media (max-width: 768px) {
+  .brandRail {
+    top: 0;
+    right: 0;
+    left: 0;
+    justify-content: space-between;
+    gap: 12px;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  }
+
+  .brand {
+    min-width: 0;
+    gap: 8px;
+    font-size: 15px;
+  }
+
+  .brandMark {
+    width: 26px;
+    height: 26px;
+    flex: 0 0 auto;
+  }
+
+  .brand span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .brandSearchButton {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .drawerBackdrop {
+    position: fixed;
+    z-index: 15;
+    inset: 0;
+    display: block;
+    border: 0;
+    background: rgba(5, 9, 20, 0.52);
+    cursor: pointer;
+  }
+
+  .circuitDrawer {
+    z-index: 16;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    min-width: 0;
+    max-height: 74svh;
+    max-height: 74dvh;
+    padding: 18px 16px calc(16px + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-left: 0;
+    border-radius: 18px 18px 0 0;
+    pointer-events: none;
+    transform: translateY(110%);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .circuitDrawer.isOpen {
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  .drawerTopRail {
+    width: 100%;
+    height: 3px;
+    background: linear-gradient(90deg, rgba(225, 6, 0, 0.95), rgba(225, 6, 0, 0.12));
+  }
+
+  .drawerHeader {
+    gap: 12px;
+  }
+
+  .drawerHeader h1 {
+    max-width: none;
+    font-size: 26px;
+    overflow-wrap: anywhere;
+  }
+
+  .drawerHeader p,
+  .overviewCopy,
+  .phaseStub,
+  .detailRows strong,
+  .characteristics strong,
+  .calendarCard dd {
+    overflow-wrap: anywhere;
+  }
+
+  .drawerHeader p {
+    font-size: 16px;
+  }
+
+  .drawerTabs {
+    margin-right: 0;
+    margin-left: 0;
+  }
+
+  .drawerTabs button {
+    padding: 0 2px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .detailRows div,
+  .characteristics div,
+  .aiMeta,
+  .calendarCard > div:first-child {
+    min-width: 0;
+  }
+
+  .dataTable div {
+    grid-template-columns: 40px minmax(0, 1fr) minmax(0, 4.75rem);
+  }
+
+  .barList div {
+    grid-template-columns: 64px minmax(0, 1fr) 28px;
+  }
+
+  .aiMeta {
+    flex-wrap: wrap;
+  }
+
+  .bottomStatusBar {
+    gap: 8px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    overflow: hidden;
+  }
+
+  .bottomStatusBar .copyright,
+  .bottomStatusBar .statusMeta,
+  .bottomStatusBar .searchStatus {
+    display: none;
+  }
+
+  .bottomStatusBar .selectedStatus {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+  }
+
+  .bottomStatusBar .connectionStatus {
+    flex: 0 0 auto;
+  }
+
+  .circuitSearchShortcut {
+    display: none;
+  }
+
+  .circuitSearchModal {
+    width: calc(100% - 20px);
+    margin: calc(8px + env(safe-area-inset-top)) auto 0;
+  }
+
+  .circuitSearchResults {
+    max-height: 46vh;
+    max-height: 46svh;
+    max-height: 46dvh;
+  }
 }

@@ -28,6 +28,7 @@ export function CircuitSearchModal({
   onCompositionStart,
   onCompositionEnd,
   onKeyDown,
+  showShortcut = true,
 }) {
   const inputRef = useRef(null)
   const activeItemRef = useRef(null)
@@ -62,7 +63,12 @@ export function CircuitSearchModal({
       >
         <div className="circuitSearchHeader">
           <p>搜索赛道</p>
-          <span className="circuitSearchShortcut">{shortcutLabel}</span>
+          <div className="circuitSearchHeaderActions">
+            {showShortcut ? <span className="circuitSearchShortcut">{shortcutLabel}</span> : null}
+            <button className="circuitSearchClose" type="button" onClick={() => onClose?.()} aria-label="关闭搜索">
+              关闭
+            </button>
+          </div>
         </div>
 
         <div className="circuitSearchForm">

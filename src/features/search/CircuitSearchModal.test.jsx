@@ -54,4 +54,34 @@ describe('CircuitSearchModal', () => {
     expect(html).toContain('清空关键词')
     expect(html).toContain('type="button"')
   })
+
+  it('renders an explicit close button and keeps the desktop shortcut badge', () => {
+    const html = renderToStaticMarkup(
+      <CircuitSearchModal open query="" results={results} shortcutLabel="Ctrl+K" onClose={() => {}} />,
+    )
+
+    expect(html).toContain('关闭')
+    expect(html).toContain('aria-label="关闭搜索"')
+    expect(html).toContain('circuitSearchShortcut')
+    expect(html).toContain('Ctrl+K')
+  })
+
+  it('hides the shortcut badge in the mobile search layout', () => {
+    const html = renderToStaticMarkup(
+      <CircuitSearchModal
+        open
+        query="新加坡"
+        results={results}
+        shortcutLabel="⌘K"
+        showShortcut={false}
+        onClose={() => {}}
+      />,
+    )
+
+    expect(html).toContain('aria-label="关闭搜索"')
+    expect(html).toContain('滨海湾街道赛道')
+    expect(html).not.toContain('circuitSearchShortcut')
+    expect(html).not.toContain('⌘K')
+    expect(html).not.toContain('Ctrl+K')
+  })
 })

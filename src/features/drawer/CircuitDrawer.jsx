@@ -39,7 +39,11 @@ export function CircuitDrawer({ circuit, open, activeTab, onTabChange, onClose }
   }
 
   return (
-    <aside className={`circuitDrawer ${open ? 'isOpen' : ''}`} aria-hidden={!open} inert={open ? undefined : true}>
+    <>
+      {open ? (
+        <button className="drawerBackdrop" type="button" aria-label="关闭赛道详情" onClick={onClose} />
+      ) : null}
+      <aside className={`circuitDrawer ${open ? 'isOpen' : ''}`} aria-hidden={!open} inert={open ? undefined : true}>
       <div className="drawerTopRail" />
 
       <header className="drawerHeader">
@@ -113,7 +117,8 @@ export function CircuitDrawer({ circuit, open, activeTab, onTabChange, onClose }
           onGenerateAiInsight={handleGenerateAiInsight}
         />
       </section>
-    </aside>
+      </aside>
+    </>
   )
 }
 

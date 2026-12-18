@@ -1,14 +1,18 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { AdditiveBlending } from 'three'
 import { latLngToVector3 } from './geo'
 import { GlobeTooltip } from './GlobeTooltip'
+import { MARKER_HIT_RADIUS, isNonPrimaryPointer, shouldIgnoreMarkerHover, trackMarkerPointer } from './markerPointer'
 import { getMarkerVisualState } from './markerVisuals'
 
 export function GlobeMarker({ circuit, selected, hovered, onHover, onSelect }) {
   const coreRef = useRef()
   const haloRef = useRef()
   const ringRef = useRef()
+  const pointerSessionRef = useRef(null)
+
+  useEffect(() => () => pointerSessionRef.current?.release(), [])
   const position = useMemo(
     () => latLngToVector3(circuit.latitude, circuit.longitude, selected ? 2.072 : 2.058),
     [circuit.latitude, circuit.longitude, selected],
@@ -34,8 +38,50 @@ export function GlobeMarker({ circuit, selected, hovered, onHover, onSelect }) {
     }
   })
 
+  const handlePointerDown = (event) => {
+    if (isNonPrimaryPointer(event)) return
+
+    event.stopPropagation()
+    pointerSessionRef.current?.release()
+
+    const start = readClientPoint(event)
+    if (!start || typeof window === 'undefined') {
+      pointerSessionRef.current = null
+      return
+    }
+
+    const pointerId = event.nativeEvent?.pointerId ?? event.pointerId
+    pointerSessionRef.current = trackMarkerPointer({
+      start,
+      pointerId,
+      onSelect: () => onSelect(circuit.circuitId),
+    })
+  }
+
+  const handlePointerOver = (event) => {
+    event.stopPropagation()
+    if (shouldIgnoreMarkerHover(readPointerType(event))) return
+    onHover(circuit.circuitId)
+  }
+
+  const handlePointerOut = (event) => {
+    event.stopPropagation()
+    if (shouldIgnoreMarkerHover(readPointerType(event))) return
+    onHover(null)
+  }
+
   return (
     <group position={position}>
+      <mesh
+        userData={{ circuitId: circuit.circuitId }}
+        onPointerDown={handlePointerDown}
+        onPointerOver={handlePointerOver}
+        onPointerOut={handlePointerOut}
+      >
+        <sphereGeometry args={[MARKER_HIT_RADIUS, 16, 16]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
       <mesh ref={ringRef}>
         <sphereGeometry args={[0.095, 32, 32]} />
         <meshBasicMaterial
@@ -47,22 +93,7 @@ export function GlobeMarker({ circuit, selected, hovered, onHover, onSelect }) {
         />
       </mesh>
 
-      <mesh
-        ref={coreRef}
-        userData={{ circuitId: circuit.circuitId }}
-        onClick={(event) => {
-          event.stopPropagation()
-          onSelect(circuit.circuitId)
-        }}
-        onPointerOver={(event) => {
-          event.stopPropagation()
-          onHover(circuit.circuitId)
-        }}
-        onPointerOut={(event) => {
-          event.stopPropagation()
-          onHover(null)
-        }}
-      >
+      <mesh ref={coreRef}>
         <sphereGeometry args={[0.032, 24, 24]} />
         <meshBasicMaterial color={selected ? '#ff2f45' : '#f7fbff'} />
       </mesh>
@@ -78,7 +109,20 @@ export function GlobeMarker({ circuit, selected, hovered, onHover, onSelect }) {
         />
       </mesh>
 
-      {hovered || selected ? <GlobeTooltip circuit={circuit} /> : null}
+      {hovered ? <GlobeTooltip circuit={circuit} /> : null}
     </group>
   )
+}
+
+function readPointerType(event) {
+  return event.pointerType ?? event.nativeEvent?.pointerType
+}
+
+function readClientPoint(event) {
+  return clientPoint(event?.nativeEvent) ?? clientPoint(event)
+}
+
+function clientPoint(event) {
+  if (!event || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return null
+  return { x: event.clientX, y: event.clientY }
 }

@@ -1,6 +1,8 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { circuitSeed } from '../circuits/circuitSeed'
-import { getSelectedCircuit, getSelectionStateAfterCircuitSelect } from './useSelectedCircuit'
+import { getSelectedCircuit, getSelectionStateAfterCircuitSelect, useSelectedCircuit } from './useSelectedCircuit'
 
 describe('useSelectedCircuit state helpers', () => {
   it('derives the selected circuit from the current circuit list', () => {
@@ -22,3 +24,27 @@ describe('useSelectedCircuit state helpers', () => {
     })
   })
 })
+
+describe('useSelectedCircuit initial drawer', () => {
+  it('starts open by default so the desktop drawer stays expanded', () => {
+    expect(renderDrawer()).toContain('open')
+  })
+
+  it('starts closed when the mobile shell asks for a collapsed drawer', () => {
+    expect(renderDrawer({ initialDrawerOpen: false })).toContain('closed')
+  })
+
+  it('starts open when the desktop shell asks for an expanded drawer', () => {
+    expect(renderDrawer({ initialDrawerOpen: true })).toContain('open')
+  })
+})
+
+function DrawerProbe({ initialDrawerOpen }) {
+  const options = initialDrawerOpen === undefined ? {} : { initialDrawerOpen }
+  const selection = useSelectedCircuit([], options)
+  return createElement('span', null, selection.drawerOpen ? 'open' : 'closed')
+}
+
+function renderDrawer(props) {
+  return renderToStaticMarkup(createElement(DrawerProbe, props))
+}

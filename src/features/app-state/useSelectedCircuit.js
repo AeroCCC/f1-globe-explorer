@@ -12,9 +12,9 @@ export function getSelectionStateAfterCircuitSelect(circuitId) {
   }
 }
 
-export function useSelectedCircuit(circuits, { initialCircuitId = 'marina_bay' } = {}) {
+export function useSelectedCircuit(circuits, { initialCircuitId = 'marina_bay', initialDrawerOpen = true } = {}) {
   const [selectedCircuitId, setSelectedCircuitId] = useState(initialCircuitId)
-  const [drawerOpen, setDrawerOpen] = useState(true)
+  const [drawerOpen, setDrawerOpen] = useState(initialDrawerOpen)
   const [activeDrawerTab, setActiveDrawerTab] = useState('overview')
 
   const selectedCircuit = useMemo(
