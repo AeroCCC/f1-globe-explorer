@@ -5,8 +5,10 @@ import { AdditiveBlending, BackSide } from 'three'
 import {
   getCameraPositionForViewport,
   getGlobeScaleForViewport,
+  getOrbitMaxDistanceForViewport,
   globeConfig,
 } from './globeConfig'
+import { isMobileViewport } from '../features/app-state/useViewportMode'
 import { GlobeMarker } from './GlobeMarker'
 import { getFocusedGlobeRotation } from './geo'
 import { refocusGlobeOnCircuit, stepFocusQuaternion } from './globeFocus'
@@ -87,12 +89,15 @@ function Earth({
       {circuits.map((circuit) => {
         const selected = circuit.circuitId === selectedCircuitId
 
+        const hovered =
+          circuit.circuitId === hoveredCircuitId || (!isMobileViewport(size.width) && selected)
+
         return (
           <GlobeMarker
             key={circuit.circuitId}
             circuit={circuit}
             selected={selected}
-            hovered={selected || circuit.circuitId === hoveredCircuitId}
+            hovered={hovered}
             onHover={onHoverCircuit}
             onSelect={onSelectCircuit}
           />
@@ -118,6 +123,8 @@ function SceneLights() {
 function GlobeFocusController({ earthRef, focusedCircuitId }) {
   const camera = useThree((state) => state.camera)
   const controls = useThree((state) => state.controls)
+  const width = useThree((state) => state.size.width)
+  const height = useThree((state) => state.size.height)
   const previousFocusedCircuitId = useRef(focusedCircuitId)
 
   useFrame(() => {
@@ -127,13 +134,38 @@ function GlobeFocusController({ earthRef, focusedCircuitId }) {
     // OrbitControls moves the camera. Circuit focus rotates the earth against the
     // default camera, so a new focus bakes that orbit into the earth and eases back.
     if (focusedCircuitId && earthRef.current) {
-      refocusGlobeOnCircuit(earthRef.current, camera, controls, getCameraPositionForViewport())
+      refocusGlobeOnCircuit(
+        earthRef.current,
+        camera,
+        controls,
+        getCameraPositionForViewport(width, height),
+      )
     }
 
     previousFocusedCircuitId.current = focusedCircuitId
   }, -2)
 
   return null
+}
+
+function ResponsiveOrbitControls({ onUserControlGlobe }) {
+  const width = useThree((state) => state.size.width)
+  const height = useThree((state) => state.size.height)
+
+  return (
+    <OrbitControls
+      makeDefault
+      target={[0, 0, 0]}
+      enablePan={globeConfig.controls.enablePan}
+      enableDamping={globeConfig.controls.enableDamping}
+      dampingFactor={globeConfig.controls.dampingFactor}
+      rotateSpeed={globeConfig.controls.rotateSpeed}
+      zoomSpeed={globeConfig.controls.zoomSpeed}
+      minDistance={globeConfig.controls.minDistance}
+      maxDistance={getOrbitMaxDistanceForViewport(width, height)}
+      onStart={onUserControlGlobe}
+    />
+  )
 }
 
 function ResponsiveCamera() {
@@ -159,11 +191,12 @@ export function GlobeScene({
   onUserControlGlobe,
 }) {
   const earthRef = useRef(null)
+  const [camera] = useState(readInitialCamera)
 
   return (
     <Canvas
       className="globeCanvas"
-      camera={globeConfig.camera}
+      camera={camera}
       dpr={[1, 2]}
       gl={{ antialias: true, alpha: true }}
     >
@@ -186,19 +219,20 @@ export function GlobeScene({
         <Preload all />
       </Suspense>
 
-      <OrbitControls
-        makeDefault
-        target={[0, 0, 0]}
-        enablePan={globeConfig.controls.enablePan}
-        enableDamping={globeConfig.controls.enableDamping}
-        dampingFactor={globeConfig.controls.dampingFactor}
-        rotateSpeed={globeConfig.controls.rotateSpeed}
-        zoomSpeed={globeConfig.controls.zoomSpeed}
-        minDistance={globeConfig.controls.minDistance}
-        maxDistance={globeConfig.controls.maxDistance}
-        onStart={onUserControlGlobe}
-      />
+      <ResponsiveOrbitControls onUserControlGlobe={onUserControlGlobe} />
       <GlobeFocusController earthRef={earthRef} focusedCircuitId={focusedCircuitId} />
     </Canvas>
   )
+}
+
+function readInitialCamera() {
+  const position =
+    typeof window === 'undefined'
+      ? globeConfig.camera.position
+      : getCameraPositionForViewport(window.innerWidth, window.innerHeight)
+
+  return {
+    position,
+    fov: globeConfig.camera.fov,
+  }
 }

@@ -32,13 +32,18 @@ export function BottomStatusBar({
   return (
     <footer className="bottomStatusBar" aria-label="应用状态">
       <span className="copyright">© 2026 F1 全球赛道探索器</span>
-      <span>
+      <span className="statusMeta">
         赛季：<strong>{CURRENT_SEASON}</strong>
       </span>
-      <span>
+      <span className="statusMeta">
         已加载赛道：<strong>{circuitCount}</strong>
       </span>
-      <button className="selectedStatus" type="button" onClick={onSearchClick} aria-keyshortcuts="Control+K Meta+K">
+      <button
+        className="selectedStatus searchStatus"
+        type="button"
+        onClick={onSearchClick}
+        aria-keyshortcuts="Control+K Meta+K"
+      >
         搜索赛道 <strong>{shortcutLabel}</strong>
       </button>
       <button
@@ -50,7 +55,7 @@ export function BottomStatusBar({
       >
         当前选中：<strong>{selectedCircuit?.shortDisplayGrandPrixName ?? '无'}</strong>
       </button>
-      <span>
+      <span className="statusMeta">
         数据：<strong>{dataLabel}</strong>
       </span>
       <span className="connectionStatus">

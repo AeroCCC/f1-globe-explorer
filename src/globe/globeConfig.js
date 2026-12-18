@@ -31,14 +31,55 @@ export const globeConfig = {
   },
 }
 
+const MOBILE_MAX_WIDTH = 768
+const DESKTOP_CAMERA_POSITION = [0, 0.1, 6.05]
+const CAMERA_Y = DESKTOP_CAMERA_POSITION[1]
+const CAMERA_FOV_DEGREES = 42
+const GLOBE_FIT_RADIUS = 2.24
+const PORTRAIT_MAX_DISTANCE = 14
+const PORTRAIT_DISTANCE_CLEARANCE = 0.05
+
+function isPortraitMobileViewport(width, height) {
+  return Number.isFinite(width) && Number.isFinite(height) && width <= MOBILE_MAX_WIDTH && width < height
+}
+
+function horizontalHalfFov(width, height) {
+  const verticalHalf = (CAMERA_FOV_DEGREES * Math.PI) / 360
+  return Math.atan(Math.tan(verticalHalf) * (width / height))
+}
+
+function portraitCameraDistance(width, height) {
+  const sine = Math.sin(horizontalHalfFov(width, height))
+  if (!(sine > 0)) return DESKTOP_CAMERA_POSITION[2]
+  const fitted = GLOBE_FIT_RADIUS / sine
+  return Math.min(fitted, PORTRAIT_MAX_DISTANCE - PORTRAIT_DISTANCE_CLEARANCE)
+}
+
 export function getCameraPositionForViewport(width, height) {
-  void width
-  void height
-  return [0, 0.1, 6.05]
+  if (!isPortraitMobileViewport(width, height)) {
+    return [...DESKTOP_CAMERA_POSITION]
+  }
+
+  const distance = portraitCameraDistance(width, height)
+  const z = Math.sqrt(Math.max(distance * distance - CAMERA_Y * CAMERA_Y, 0))
+  return [0, CAMERA_Y, z]
 }
 
 export function getGlobeScaleForViewport(width, height) {
-  void width
-  void height
-  return 1
+  if (!isPortraitMobileViewport(width, height)) return 1
+
+  const position = getCameraPositionForViewport(width, height)
+  const distance = Math.hypot(position[0], position[1], position[2])
+  const sine = Math.sin(horizontalHalfFov(width, height))
+  if (!(distance > 0) || !(sine > 0)) return 1
+
+  const scale = (distance * sine) / GLOBE_FIT_RADIUS
+  if (!Number.isFinite(scale) || scale <= 0) return 1
+  if (scale >= 1 - 1e-6) return 1
+  return scale
+}
+
+export function getOrbitMaxDistanceForViewport(width, height) {
+  if (!isPortraitMobileViewport(width, height)) return globeConfig.controls.maxDistance
+  return PORTRAIT_MAX_DISTANCE
 }
