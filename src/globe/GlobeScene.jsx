@@ -4,6 +4,7 @@ import { OrbitControls, Preload, Stars, useTexture } from '@react-three/drei'
 import { AdditiveBlending, BackSide } from 'three'
 import {
   getCameraPositionForViewport,
+  getFogRangeForViewport,
   getGlobeScaleForViewport,
   getOrbitMaxDistanceForViewport,
   globeConfig,
@@ -169,16 +170,38 @@ function ResponsiveOrbitControls({ onUserControlGlobe }) {
 }
 
 function ResponsiveCamera() {
-  const { camera, size } = useThree()
+  const camera = useThree((state) => state.camera)
+  const controls = useThree((state) => state.controls)
+  const width = useThree((state) => state.size.width)
+  const height = useThree((state) => state.size.height)
+  const controlsRef = useRef(null)
+  const appliedPositionRef = useRef(null)
 
   useEffect(() => {
-    const [x, y, z] = getCameraPositionForViewport(size.width, size.height)
+    controlsRef.current = controls
+  }, [controls])
+
+  useEffect(() => {
+    const [x, y, z] = getCameraPositionForViewport(width, height)
+    const previous = appliedPositionRef.current
+    if (previous && previous[0] === x && previous[1] === y && previous[2] === z) return
+
+    appliedPositionRef.current = [x, y, z]
     camera.position.set(x, y, z)
     camera.lookAt(0, 0, 0)
     camera.updateProjectionMatrix()
-  }, [camera, size.height, size.width])
+    controlsRef.current?.update?.()
+  }, [camera, height, width])
 
   return null
+}
+
+function ResponsiveFog() {
+  const width = useThree((state) => state.size.width)
+  const height = useThree((state) => state.size.height)
+  const [fogNear, fogFar] = getFogRangeForViewport(width, height)
+
+  return <fog attach="fog" color="#050914" near={fogNear} far={fogFar} />
 }
 
 export function GlobeScene({
@@ -201,7 +224,7 @@ export function GlobeScene({
       gl={{ antialias: true, alpha: true }}
     >
       <color attach="background" args={['#050914']} />
-      <fog attach="fog" args={['#050914', 7, 16]} />
+      <ResponsiveFog />
       <SceneLights />
       <ResponsiveCamera />
       <Stars radius={90} depth={48} count={1800} factor={3.2} saturation={0} fade speed={0.35} />

@@ -83,3 +83,18 @@ export function getOrbitMaxDistanceForViewport(width, height) {
   if (!isPortraitMobileViewport(width, height)) return globeConfig.controls.maxDistance
   return PORTRAIT_MAX_DISTANCE
 }
+
+const DESKTOP_FOG_RANGE = [7, 16]
+
+export function getFogRangeForViewport(width, height) {
+  if (!isPortraitMobileViewport(width, height)) return [...DESKTOP_FOG_RANGE]
+
+  const position = getCameraPositionForViewport(width, height)
+  const distance = Math.hypot(position[0], position[1], position[2])
+  const near = roundFogDistance(Math.max(DESKTOP_FOG_RANGE[0], distance + 0.95))
+  return [near, roundFogDistance(near + 9)]
+}
+
+function roundFogDistance(value) {
+  return Math.round(value * 1000) / 1000
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   getCameraPositionForViewport,
+  getFogRangeForViewport,
   getGlobeScaleForViewport,
   getOrbitMaxDistanceForViewport,
   globeConfig,
@@ -63,6 +64,27 @@ describe('globeConfig', () => {
 
     expect(scale).toBeLessThan(1)
     expectPortraitGlobeFits(width, height)
+  })
+
+  it('keeps the desktop fog range and shifts portrait fog behind the pulled-back camera', () => {
+    expect(getFogRangeForViewport(1440, 900)).toEqual([7, 16])
+    expect(getFogRangeForViewport(800, 900)).toEqual([7, 16])
+    expect(getFogRangeForViewport(700, 400)).toEqual([7, 16])
+    expect(getFogRangeForViewport(375)).toEqual([7, 16])
+
+    for (const [width, height] of [
+      [375, 812],
+      [390, 844],
+      [430, 932],
+    ]) {
+      const position = getCameraPositionForViewport(width, height)
+      const distance = Math.hypot(position[0], position[1], position[2])
+      const [near, far] = getFogRangeForViewport(width, height)
+
+      expect(near).toBeCloseTo(Math.max(7, distance + 0.95), 3)
+      expect(far).toBeCloseTo(near + 9, 3)
+      expect(near).toBeGreaterThan(distance)
+    }
   })
 
   it('keeps landscape and non-finite viewports on the desktop framing', () => {

@@ -3,7 +3,9 @@ import {
   MARKER_DRAG_THRESHOLD_PX,
   MARKER_HIT_RADIUS,
   isMarkerDrag,
+  isNonPrimaryPointer,
   shouldIgnoreMarkerHover,
+  trackMarkerPointer,
 } from './markerPointer'
 
 describe('marker pointer gestures', () => {
@@ -36,4 +38,89 @@ describe('marker pointer gestures', () => {
     expect(shouldIgnoreMarkerHover('pen')).toBe(false)
     expect(shouldIgnoreMarkerHover(undefined)).toBe(false)
   })
+
+  it('filters right and middle clicks while keeping the primary button', () => {
+    expect(isNonPrimaryPointer({ button: 0 })).toBe(false)
+    expect(isNonPrimaryPointer({})).toBe(false)
+    expect(isNonPrimaryPointer(undefined)).toBe(false)
+    expect(isNonPrimaryPointer({ button: 1 })).toBe(true)
+    expect(isNonPrimaryPointer({ button: 2 })).toBe(true)
+    expect(isNonPrimaryPointer({ nativeEvent: { button: 2 }, button: 0 })).toBe(true)
+  })
+
+  it('cancels the click when a second pointer presses down', () => {
+    const target = createPointerTarget()
+    let selected = 0
+    trackMarkerPointer({
+      start: { x: 20, y: 40 },
+      pointerId: 1,
+      onSelect: () => {
+        selected += 1
+      },
+      target,
+    })
+
+    target.dispatch('pointerdown', { pointerId: 2, clientX: 24, clientY: 40 })
+    target.dispatch('pointerup', { pointerId: 1, clientX: 20, clientY: 40 })
+
+    expect(selected).toBe(0)
+    expect(target.has('pointerup')).toBe(false)
+  })
+
+  it('cancels the click after the pointer travels past 8px even if it returns to the start', () => {
+    const target = createPointerTarget()
+    let selected = 0
+    trackMarkerPointer({
+      start: { x: 0, y: 0 },
+      pointerId: 1,
+      onSelect: () => {
+        selected += 1
+      },
+      target,
+    })
+
+    target.dispatch('pointermove', { pointerId: 1, clientX: 9, clientY: 0 })
+    target.dispatch('pointermove', { pointerId: 1, clientX: 0, clientY: 0 })
+    target.dispatch('pointerup', { pointerId: 1, clientX: 0, clientY: 0 })
+
+    expect(selected).toBe(0)
+  })
+
+  it('selects when the primary pointer is released inside the drag threshold', () => {
+    const target = createPointerTarget()
+    let selected = 0
+    trackMarkerPointer({
+      start: { x: 10, y: 10 },
+      pointerId: 4,
+      onSelect: () => {
+        selected += 1
+      },
+      target,
+    })
+
+    target.dispatch('pointermove', { pointerId: 4, clientX: 14, clientY: 12 })
+    target.dispatch('pointerup', { pointerId: 4, clientX: 14, clientY: 12 })
+
+    expect(selected).toBe(1)
+  })
 })
+
+function createPointerTarget() {
+  const listeners = new Map()
+  return {
+    addEventListener(type, listener) {
+      const bucket = listeners.get(type) ?? new Set()
+      bucket.add(listener)
+      listeners.set(type, bucket)
+    },
+    removeEventListener(type, listener) {
+      listeners.get(type)?.delete(listener)
+    },
+    dispatch(type, event) {
+      for (const listener of [...(listeners.get(type) ?? [])]) listener(event)
+    },
+    has(type) {
+      return (listeners.get(type)?.size ?? 0) > 0
+    },
+  }
+}

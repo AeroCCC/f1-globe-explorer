@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { AdditiveBlending } from 'three'
 import { latLngToVector3 } from './geo'
 import { GlobeTooltip } from './GlobeTooltip'
-import { MARKER_HIT_RADIUS, isMarkerDrag, shouldIgnoreMarkerHover } from './markerPointer'
+import { MARKER_HIT_RADIUS, isNonPrimaryPointer, shouldIgnoreMarkerHover, trackMarkerPointer } from './markerPointer'
 import { getMarkerVisualState } from './markerVisuals'
 
 export function GlobeMarker({ circuit, selected, hovered, onHover, onSelect }) {
@@ -39,6 +39,8 @@ export function GlobeMarker({ circuit, selected, hovered, onHover, onSelect }) {
   })
 
   const handlePointerDown = (event) => {
+    if (isNonPrimaryPointer(event)) return
+
     event.stopPropagation()
     pointerSessionRef.current?.release()
 
@@ -123,31 +125,4 @@ function readClientPoint(event) {
 function clientPoint(event) {
   if (!event || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return null
   return { x: event.clientX, y: event.clientY }
-}
-
-function trackMarkerPointer({ start, pointerId, onSelect }) {
-  const handlePointerUp = (nativeEvent) => {
-    if (!matchesPointer(pointerId, nativeEvent)) return
-    release()
-    if (isMarkerDrag(start, { x: nativeEvent.clientX, y: nativeEvent.clientY })) return
-    onSelect()
-  }
-
-  const handlePointerCancel = (nativeEvent) => {
-    if (!matchesPointer(pointerId, nativeEvent)) return
-    release()
-  }
-
-  const release = () => {
-    window.removeEventListener('pointerup', handlePointerUp)
-    window.removeEventListener('pointercancel', handlePointerCancel)
-  }
-
-  window.addEventListener('pointerup', handlePointerUp)
-  window.addEventListener('pointercancel', handlePointerCancel)
-  return { release }
-}
-
-function matchesPointer(pointerId, nativeEvent) {
-  return pointerId == null || nativeEvent?.pointerId === pointerId
 }
