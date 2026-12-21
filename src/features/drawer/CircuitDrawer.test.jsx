@@ -23,6 +23,7 @@ describe('CircuitDrawer compare entry', () => {
     expect(html).toContain('加入对比')
     expect(html).not.toContain('开始对比')
     expect(html).toContain('drawerCompareActions')
+    expect(html).not.toContain('分享')
   })
 
   it('shows joined state and a start-compare action after a circuit is added', () => {

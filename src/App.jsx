@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { GlobeScene } from './globe/GlobeScene'
+import { initNativeShell, triggerHaptic } from './platform/nativeBridge'
 import { useCircuitTabResources } from './features/app-state/useCircuitTabResources'
 import { useCircuitsResource } from './features/app-state/useCircuitsResource'
 import { useCircuitSearch } from './features/app-state/useCircuitSearch'
@@ -30,6 +31,8 @@ function App() {
   })
 
   const handleSelectCircuit = (circuitId) => {
+    // 地球点选与搜索选中都走这里；Web 端 triggerHaptic 为 no-op。
+    triggerHaptic('light')
     selection.selectCircuit(circuitId)
     globeSelection.focusCircuit(circuitId)
   }
@@ -65,6 +68,11 @@ function App() {
     compareOpenRef.current = circuitCompare.open
     closeCompareRef.current = circuitCompare.closeCompare
   }, [circuitCompare.closeCompare, circuitCompare.open, circuitSearch.open])
+
+  useEffect(() => {
+    // 前端挂载后再初始化原生壳：设置深色状态栏，并主动隐藏启动页。
+    void initNativeShell()
+  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined

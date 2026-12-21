@@ -8,5 +8,15 @@
   "ios": {
     "contentInset": "never",
     "backgroundColor": "#050914"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#050914",
+      "launchAutoHide": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#050914"
+    }
   }
 }
