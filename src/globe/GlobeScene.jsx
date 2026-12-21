@@ -20,6 +20,8 @@ function Earth({
   selectedCircuitId,
   focusedCircuitId,
   hoveredCircuitId,
+  compareCircuitIds = [],
+  suppressTooltips = false,
   onHoverCircuit,
   onSelectCircuit,
 }) {
@@ -89,6 +91,7 @@ function Earth({
 
       {circuits.map((circuit) => {
         const selected = circuit.circuitId === selectedCircuitId
+        const compared = compareCircuitIds.includes(circuit.circuitId)
 
         const hovered =
           circuit.circuitId === hoveredCircuitId || (!isMobileViewport(size.width) && selected)
@@ -98,7 +101,9 @@ function Earth({
             key={circuit.circuitId}
             circuit={circuit}
             selected={selected}
+            compared={compared}
             hovered={hovered}
+            suppressTooltip={suppressTooltips}
             onHover={onHoverCircuit}
             onSelect={onSelectCircuit}
           />
@@ -209,6 +214,8 @@ export function GlobeScene({
   selectedCircuitId,
   focusedCircuitId,
   hoveredCircuitId,
+  compareCircuitIds = [],
+  suppressTooltips = false,
   onHoverCircuit,
   onSelectCircuit,
   onUserControlGlobe,
@@ -236,6 +243,8 @@ export function GlobeScene({
           selectedCircuitId={selectedCircuitId}
           focusedCircuitId={focusedCircuitId}
           hoveredCircuitId={hoveredCircuitId}
+          compareCircuitIds={compareCircuitIds}
+          suppressTooltips={suppressTooltips}
           onHoverCircuit={onHoverCircuit}
           onSelectCircuit={onSelectCircuit}
         />

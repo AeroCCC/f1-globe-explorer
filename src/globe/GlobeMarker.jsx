@@ -6,7 +6,7 @@ import { GlobeTooltip } from './GlobeTooltip'
 import { MARKER_HIT_RADIUS, isNonPrimaryPointer, shouldIgnoreMarkerHover, trackMarkerPointer } from './markerPointer'
 import { getMarkerVisualState } from './markerVisuals'
 
-export function GlobeMarker({ circuit, selected, hovered, onHover, onSelect }) {
+export function GlobeMarker({ circuit, selected, compared = false, hovered, suppressTooltip = false, onHover, onSelect }) {
   const coreRef = useRef()
   const haloRef = useRef()
   const ringRef = useRef()
@@ -14,12 +14,12 @@ export function GlobeMarker({ circuit, selected, hovered, onHover, onSelect }) {
 
   useEffect(() => () => pointerSessionRef.current?.release(), [])
   const position = useMemo(
-    () => latLngToVector3(circuit.latitude, circuit.longitude, selected ? 2.072 : 2.058),
-    [circuit.latitude, circuit.longitude, selected],
+    () => latLngToVector3(circuit.latitude, circuit.longitude, selected || compared ? 2.072 : 2.058),
+    [circuit.latitude, circuit.longitude, selected, compared],
   )
 
   useFrame(({ clock }) => {
-    const visual = getMarkerVisualState({ selected, hovered, elapsed: clock.elapsedTime })
+    const visual = getMarkerVisualState({ selected, compared, hovered, elapsed: clock.elapsedTime })
 
     if (coreRef.current) {
       const scale = visual.coreRadius / 0.032
@@ -85,9 +85,9 @@ export function GlobeMarker({ circuit, selected, hovered, onHover, onSelect }) {
       <mesh ref={ringRef}>
         <sphereGeometry args={[0.095, 32, 32]} />
         <meshBasicMaterial
-          color="#e10600"
+          color={selected ? '#e10600' : compared ? '#5ab8ff' : '#e10600'}
           transparent
-          opacity={selected ? 0.2 : 0}
+          opacity={selected || compared ? 0.2 : 0}
           depthWrite={false}
           blending={AdditiveBlending}
         />
@@ -95,7 +95,7 @@ export function GlobeMarker({ circuit, selected, hovered, onHover, onSelect }) {
 
       <mesh ref={coreRef}>
         <sphereGeometry args={[0.032, 24, 24]} />
-        <meshBasicMaterial color={selected ? '#ff2f45' : '#f7fbff'} />
+        <meshBasicMaterial color={selected ? '#ff2f45' : compared ? '#9ad8ff' : '#f7fbff'} />
       </mesh>
 
       <mesh ref={haloRef}>
@@ -103,13 +103,13 @@ export function GlobeMarker({ circuit, selected, hovered, onHover, onSelect }) {
         <meshBasicMaterial
           color={selected ? '#ff2f45' : '#5ab8ff'}
           transparent
-          opacity={selected ? 0.32 : 0.18}
+          opacity={selected ? 0.32 : compared ? 0.28 : 0.18}
           depthWrite={false}
           blending={AdditiveBlending}
         />
       </mesh>
 
-      {hovered ? <GlobeTooltip circuit={circuit} /> : null}
+      {hovered && !suppressTooltip ? <GlobeTooltip circuit={circuit} /> : null}
     </group>
   )
 }

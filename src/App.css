@@ -697,6 +697,251 @@
   box-shadow: 0 0 12px rgba(25, 195, 125, 0.8);
 }
 
+.drawerCompareActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+
+.drawerCompareActions button {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  background: transparent;
+  color: #f7fbff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.drawerCompareActions button:last-child {
+  border-color: #e10600;
+  background: rgba(225, 6, 0, 0.16);
+}
+
+.drawerCompareActions button:hover,
+.drawerCompareActions button:focus-visible {
+  filter: brightness(1.14);
+  outline: 1px solid rgba(247, 251, 255, 0.32);
+}
+
+.circuitCompareBackdrop {
+  position: fixed;
+  z-index: 25;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 0;
+  background: rgba(5, 9, 20, 0.52);
+}
+
+.circuitCompareModal {
+  width: min(920px, 100% - 64px);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(247, 251, 255, 0.2);
+  border-radius: 4px;
+  background: rgba(5, 9, 20, 0.92);
+  color: #f7fbff;
+  backdrop-filter: blur(20px);
+}
+
+.circuitCompareModal::before {
+  display: block;
+  height: 2px;
+  content: "";
+  background: #e10600;
+}
+
+.circuitCompareHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 12px;
+}
+
+.circuitCompareKicker {
+  margin: 0 0 6px;
+  color: #ff2f45;
+  font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.circuitCompareHeader h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.circuitCompareHeaderActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.circuitCompareHeaderActions button,
+.circuitCompareSlot button,
+.circuitCompareSlot select {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f7fbff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.circuitCompareHeaderActions button,
+.circuitCompareSlot button {
+  cursor: pointer;
+}
+
+.circuitCompareHeaderActions button:disabled,
+.circuitCompareSlot button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.circuitCompareSlots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 0 20px 12px;
+}
+
+.circuitCompareSlot {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.circuitCompareSlot label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.circuitCompareSlot span {
+  color: #c3c7cb;
+  font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.circuitCompareSlot select {
+  width: 100%;
+}
+
+.circuitCompareBody {
+  padding: 0 20px 20px;
+  overflow: auto;
+}
+
+.circuitCompareSection {
+  margin-bottom: 22px;
+}
+
+.circuitCompareSection h3,
+.circuitCompareSection h4,
+.circuitCompareTags h4 {
+  margin: 0 0 10px;
+  color: #c3c7cb;
+  font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.circuitCompareNote,
+.circuitCompareDelta,
+.circuitCompareCard p,
+.circuitCompareTags p {
+  margin: 0 0 12px;
+  color: #d7dce8;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.circuitCompareGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.circuitCompareCard {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.circuitCompareCard strong {
+  display: block;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+
+.circuitCompareCard dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.circuitCompareCard dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.circuitCompareCard dt {
+  color: #c3c7cb;
+  font-size: 12px;
+}
+
+.circuitCompareCard dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #ffb4a8;
+  font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+  text-align: right;
+}
+
+.circuitCompareBarMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #d7dce8;
+  font-size: 13px;
+}
+
+.circuitCompareBars .barList div,
+.circuitCompareCard .barList div {
+  grid-template-columns: 64px minmax(0, 1fr) minmax(72px, auto);
+}
+
+.circuitCompareBars .barList strong,
+.circuitCompareCard .barList strong {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
 .circuitSearchBackdrop {
   position: fixed;
   z-index: 30;
@@ -1062,5 +1307,50 @@
     max-height: 46vh;
     max-height: 46svh;
     max-height: 46dvh;
+  }
+
+  .drawerCompareActions {
+    grid-template-columns: 1fr;
+  }
+
+  .circuitCompareBackdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .circuitCompareModal,
+  .circuitCompareModal.isMobile {
+    width: 100%;
+    max-height: 88svh;
+    max-height: 88dvh;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .circuitCompareHeader,
+  .circuitCompareSlots,
+  .circuitCompareBody {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .circuitCompareHeader {
+    flex-direction: column;
+  }
+
+  .circuitCompareSlots,
+  .circuitCompareGrid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .circuitCompareCard {
+    padding: 10px;
+  }
+
+  .circuitCompareCard dd,
+  .circuitCompareNote,
+  .circuitCompareDelta {
+    overflow-wrap: anywhere;
   }
 }

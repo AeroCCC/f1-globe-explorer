@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { GlobeScene } from './globe/GlobeScene'
 import { useCircuitTabResources } from './features/app-state/useCircuitTabResources'
 import { useCircuitsResource } from './features/app-state/useCircuitsResource'
@@ -5,6 +6,9 @@ import { useCircuitSearch } from './features/app-state/useCircuitSearch'
 import { useGlobeSelection } from './features/app-state/useGlobeSelection'
 import { useSelectedCircuit } from './features/app-state/useSelectedCircuit'
 import { useViewportMode } from './features/app-state/useViewportMode'
+import { getCompareEscapeAction, shouldCollapseDrawerOnCompareOpen } from './features/compare/circuitCompare'
+import { CircuitCompareModal } from './features/compare/CircuitCompareModal'
+import { useCircuitCompare } from './features/compare/useCircuitCompare'
 import { CircuitDrawer } from './features/drawer/CircuitDrawer'
 import { CircuitSearchModal } from './features/search/CircuitSearchModal'
 import { BottomStatusBar } from './features/status/BottomStatusBar'
@@ -34,6 +38,52 @@ function App() {
     circuits: circuitsResource.circuits,
     onSelectCircuit: handleSelectCircuit,
   })
+  const circuitCompare = useCircuitCompare({ circuits: circuitsResource.circuits })
+
+  const handleOpenCompare = () => {
+    if (shouldCollapseDrawerOnCompareOpen(isMobile)) {
+      selection.closeDrawer()
+    }
+    circuitCompare.openCompare()
+  }
+
+  const handleLocateCompareCircuit = (circuitId) => {
+    if (!circuitId) return
+    handleSelectCircuit(circuitId)
+    if (isMobile) {
+      selection.closeDrawer()
+      circuitCompare.closeCompare()
+    }
+  }
+
+  const searchOpenRef = useRef(circuitSearch.open)
+  const compareOpenRef = useRef(circuitCompare.open)
+  const closeCompareRef = useRef(circuitCompare.closeCompare)
+
+  useEffect(() => {
+    searchOpenRef.current = circuitSearch.open
+    compareOpenRef.current = circuitCompare.open
+    closeCompareRef.current = circuitCompare.closeCompare
+  }, [circuitCompare.closeCompare, circuitCompare.open, circuitSearch.open])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return
+      const action = getCompareEscapeAction({
+        searchOpen: searchOpenRef.current,
+        compareOpen: compareOpenRef.current,
+      })
+      if (action === 'close-compare') {
+        event.preventDefault()
+        closeCompareRef.current()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [])
 
   return (
     <main className="appShell">
@@ -53,6 +103,8 @@ function App() {
           selectedCircuitId={selection.selectedCircuitId}
           focusedCircuitId={globeSelection.focusedCircuitId}
           hoveredCircuitId={globeSelection.hoveredCircuitId}
+          compareCircuitIds={circuitCompare.compareIds}
+          suppressTooltips={circuitCompare.open || circuitSearch.open}
           onHoverCircuit={globeSelection.setHoveredCircuitId}
           onSelectCircuit={handleSelectCircuit}
           onUserControlGlobe={globeSelection.releaseFocusForUserControl}
@@ -65,6 +117,27 @@ function App() {
         activeTab={selection.activeDrawerTab}
         onTabChange={selection.setActiveDrawerTab}
         onClose={selection.closeDrawer}
+        compareIds={circuitCompare.compareIds}
+        onToggleCompare={circuitCompare.toggleCompareCircuit}
+        onOpenCompare={handleOpenCompare}
+      />
+
+      <CircuitCompareModal
+        open={circuitCompare.open}
+        circuits={circuitsResource.circuits}
+        compareIds={circuitCompare.compareIds}
+        leftCircuit={circuitCompare.leftCircuit}
+        rightCircuit={circuitCompare.rightCircuit}
+        leftHistory={circuitCompare.leftHistory}
+        rightHistory={circuitCompare.rightHistory}
+        leftCalendar={circuitCompare.leftCalendar}
+        rightCalendar={circuitCompare.rightCalendar}
+        isMobile={isMobile}
+        onClose={circuitCompare.closeCompare}
+        onSwap={circuitCompare.swapCompareCircuits}
+        onClear={circuitCompare.clearCompare}
+        onSlotChange={circuitCompare.setSlotCircuit}
+        onLocate={handleLocateCompareCircuit}
       />
 
       <CircuitSearchModal
