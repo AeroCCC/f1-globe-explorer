@@ -86,6 +86,56 @@ describe('marker pointer gestures', () => {
     expect(selected).toBe(0)
   })
 
+  it('does not cancel the session when the same pointer presses down again', () => {
+    const target = createPointerTarget()
+    let selected = 0
+    trackMarkerPointer({
+      start: { x: 10, y: 10 },
+      pointerId: 1,
+      onSelect: () => {
+        selected += 1
+      },
+      target,
+    })
+
+    target.dispatch('pointerdown', { pointerId: 1, clientX: 10, clientY: 10 })
+    target.dispatch('pointerup', { pointerId: 1, clientX: 10, clientY: 10 })
+
+    expect(selected).toBe(1)
+    expect(target.has('pointerdown')).toBe(false)
+    expect(target.has('pointerup')).toBe(false)
+  })
+
+  it('aborts the session on pointercancel and releases the window listeners', () => {
+    const target = createPointerTarget()
+    let selected = 0
+    const session = trackMarkerPointer({
+      start: { x: 10, y: 10 },
+      pointerId: 1,
+      onSelect: () => {
+        selected += 1
+      },
+      target,
+    })
+
+    expect(target.has('pointerdown')).toBe(true)
+    expect(target.has('pointermove')).toBe(true)
+    expect(target.has('pointerup')).toBe(true)
+    expect(target.has('pointercancel')).toBe(true)
+
+    target.dispatch('pointercancel', { pointerId: 1 })
+    target.dispatch('pointerup', { pointerId: 1, clientX: 10, clientY: 10 })
+
+    expect(selected).toBe(0)
+    expect(target.has('pointerdown')).toBe(false)
+    expect(target.has('pointermove')).toBe(false)
+    expect(target.has('pointerup')).toBe(false)
+    expect(target.has('pointercancel')).toBe(false)
+
+    session.release()
+    expect(target.has('pointerup')).toBe(false)
+  })
+
   it('selects when the primary pointer is released inside the drag threshold', () => {
     const target = createPointerTarget()
     let selected = 0

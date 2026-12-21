@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { generateAiInsight } from '../api/aiInsightClient'
+import { shouldCloseDrawerBackdrop } from './backdropClose'
 import { CircuitAiTab } from './CircuitAiTab'
 import { CircuitCalendarTab } from './CircuitCalendarTab'
 import { CircuitHistoryTab } from './CircuitHistoryTab'
@@ -13,9 +14,29 @@ function formatLength(value) {
 export function CircuitDrawer({ circuit, open, activeTab, onTabChange, onClose }) {
   const [generatedAiInsight, setGeneratedAiInsight] = useState(null)
   const [aiGenerationState, setAiGenerationState] = useState({ status: 'idle', message: '' })
+  const backdropPointerDownRef = useRef(false)
+
+  useEffect(() => {
+    if (!open) backdropPointerDownRef.current = false
+  }, [open])
 
   if (!circuit) {
     return null
+  }
+
+  const handleBackdropPointerDown = () => {
+    backdropPointerDownRef.current = true
+  }
+
+  const handleBackdropPointerCancel = () => {
+    backdropPointerDownRef.current = false
+  }
+
+  const handleBackdropClick = (event) => {
+    const pointerDownOnBackdrop = backdropPointerDownRef.current
+    backdropPointerDownRef.current = false
+    if (!shouldCloseDrawerBackdrop(pointerDownOnBackdrop, event.detail)) return
+    onClose?.()
   }
 
   const handleGenerateAiInsight = async () => {
@@ -41,7 +62,14 @@ export function CircuitDrawer({ circuit, open, activeTab, onTabChange, onClose }
   return (
     <>
       {open ? (
-        <button className="drawerBackdrop" type="button" aria-label="关闭赛道详情" onClick={onClose} />
+        <button
+          className="drawerBackdrop"
+          type="button"
+          aria-label="关闭赛道详情"
+          onPointerDown={handleBackdropPointerDown}
+          onPointerCancel={handleBackdropPointerCancel}
+          onClick={handleBackdropClick}
+        />
       ) : null}
       <aside className={`circuitDrawer ${open ? 'isOpen' : ''}`} aria-hidden={!open} inert={open ? undefined : true}>
       <div className="drawerTopRail" />
