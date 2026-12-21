@@ -1,5 +1,11 @@
 import { createErrorBody, createSuccessBody } from '../dto/circuitDto.js'
 
+const DEFAULT_CORS_ALLOWED_ORIGINS = [
+  'capacitor://localhost',
+  'http://localhost',
+  'https://f1-globe-zeta.vercel.app',
+]
+
 export class ApiError extends Error {
   constructor(statusCode, code, message, details) {
     super(message)
@@ -40,8 +46,90 @@ export function extractCircuitId(req) {
   return Array.isArray(rawCircuitId) ? rawCircuitId[0] : rawCircuitId
 }
 
+export function getCorsAllowedOrigins(env = process.env) {
+  const extraOrigins = String(env.CORS_ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+
+  return [...new Set([...DEFAULT_CORS_ALLOWED_ORIGINS, ...extraOrigins])]
+}
+
+function readHeader(source, name) {
+  if (!source) {
+    return undefined
+  }
+
+  if (typeof source.getHeader === 'function') {
+    return source.getHeader(name) ?? source.getHeader(name.toLowerCase())
+  }
+
+  return source[name] ?? source[name.toLowerCase()]
+}
+
+function getRequestOrigin(req) {
+  const origin = readHeader(req.headers, 'origin')
+  return Array.isArray(origin) ? origin[0] : origin
+}
+
+function appendVaryOrigin(res) {
+  const existing = readHeader(res, 'Vary')
+  if (existing == null || existing === '') {
+    res.setHeader('Vary', 'Origin')
+    return
+  }
+
+  const parts = String(existing)
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+
+  if (!parts.some((part) => part.toLowerCase() === 'origin')) {
+    parts.push('Origin')
+  }
+
+  res.setHeader('Vary', parts.join(', '))
+}
+
+function buildAllowedMethodsHeader(allowedMethods) {
+  const methods = []
+
+  for (const method of allowedMethods) {
+    if (!methods.includes(method)) {
+      methods.push(method)
+    }
+  }
+
+  if (!methods.includes('OPTIONS')) {
+    methods.push('OPTIONS')
+  }
+
+  return methods.join(', ')
+}
+
+export function applyCorsHeaders(req, res, allowedMethods) {
+  appendVaryOrigin(res)
+
+  const origin = getRequestOrigin(req)
+  if (!origin || !getCorsAllowedOrigins().includes(origin)) {
+    return
+  }
+
+  res.setHeader('Access-Control-Allow-Origin', origin)
+  res.setHeader('Access-Control-Allow-Methods', buildAllowedMethodsHeader(allowedMethods))
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Max-Age', '86400')
+}
+
 export async function handleApiRoute(req, res, allowedMethods, handler) {
   try {
+    applyCorsHeaders(req, res, allowedMethods)
+
+    if (req.method === 'OPTIONS') {
+      res.status(204).end()
+      return
+    }
+
     enforceMethod(req, res, allowedMethods)
     await handler(req, res)
   } catch (error) {

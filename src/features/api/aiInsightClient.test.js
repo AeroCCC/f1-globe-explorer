@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   generateAiInsight,
   getAiInsight,
   loadCircuitCalendar,
   loadCircuitHistory,
   loadCircuits,
+  resolveApiUrl,
 } from './aiInsightClient'
 
 describe('AI insight browser client', () => {
@@ -20,7 +21,10 @@ describe('AI insight browser client', () => {
 
     const result = await loadCircuits({ fetchImpl })
 
-    expect(fetchImpl).toHaveBeenCalledWith('/api/circuits', { method: 'GET' })
+    expect(fetchImpl).toHaveBeenCalledWith('/api/circuits', {
+      method: 'GET',
+      signal: expect.any(AbortSignal),
+    })
     expect(result).toEqual({
       data: [{ circuitId: 'monza' }],
       meta: { source: 'database', count: 23 },
@@ -63,7 +67,10 @@ describe('AI insight browser client', () => {
 
     const result = await generateAiInsight('marina_bay', { fetchImpl })
 
-    expect(fetchImpl).toHaveBeenCalledWith('/api/circuits/marina_bay/ai-insight', { method: 'POST' })
+    expect(fetchImpl).toHaveBeenCalledWith('/api/circuits/marina_bay/ai-insight', {
+      method: 'POST',
+      signal: expect.any(AbortSignal),
+    })
     expect(result.insight.summary).toBe('生成完成')
   })
 
@@ -90,5 +97,105 @@ describe('AI insight browser client', () => {
     await expect(generateAiInsight('marina_bay', { fetchImpl })).rejects.toThrow(
       'AI API 服务不可用，请使用 Vercel Dev 或部署环境',
     )
+  })
+})
+
+describe('resolveApiUrl', () => {
+  it('returns the original relative path when the base URL is empty or blank', () => {
+    expect(resolveApiUrl('/api/circuits', '')).toBe('/api/circuits')
+    expect(resolveApiUrl('/api/circuits', '   ')).toBe('/api/circuits')
+    expect(resolveApiUrl('/api/circuits')).toBe('/api/circuits')
+  })
+
+  it('joins a trimmed base URL and path, stripping trailing slashes from the base', () => {
+    expect(resolveApiUrl('/api/circuits', 'https://f1-globe-zeta.vercel.app')).toBe(
+      'https://f1-globe-zeta.vercel.app/api/circuits',
+    )
+    expect(resolveApiUrl('/api/circuits', 'https://f1-globe-zeta.vercel.app/')).toBe(
+      'https://f1-globe-zeta.vercel.app/api/circuits',
+    )
+    expect(resolveApiUrl('/api/circuits', 'https://f1-globe-zeta.vercel.app///')).toBe(
+      'https://f1-globe-zeta.vercel.app/api/circuits',
+    )
+  })
+})
+
+describe('API request timeout', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('aborts a hanging GET after the default timeout and throws a Chinese network error', async () => {
+    vi.useFakeTimers()
+    const fetchImpl = vi.fn((_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => {
+        const error = new Error('Aborted')
+        error.name = 'AbortError'
+        reject(error)
+      })
+    }))
+
+    const pending = loadCircuits({ fetchImpl })
+    const expectation = expect(pending).rejects.toThrow('请求超时，请检查网络连接')
+    pending.catch(() => {})
+
+    await vi.advanceTimersByTimeAsync(8000)
+    await expectation
+    expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(true)
+  })
+
+  it('uses a longer default timeout for generateAiInsight POST requests', async () => {
+    vi.useFakeTimers()
+    const fetchImpl = vi.fn((_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => {
+        const error = new Error('Aborted')
+        error.name = 'AbortError'
+        reject(error)
+      })
+    }))
+
+    const pending = generateAiInsight('marina_bay', { fetchImpl })
+    const expectation = expect(pending).rejects.toThrow('请求超时，请检查网络连接')
+    pending.catch(() => {})
+
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(17000)
+    await expectation
+    expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(true)
+  })
+
+  it('honors an injected timeout and clears the timer after success or abort', async () => {
+    vi.useFakeTimers()
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
+
+    const successFetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        data: [{ circuitId: 'monza' }],
+        meta: {},
+      }),
+    }))
+
+    await loadCircuits({ fetchImpl: successFetch, timeoutMs: 50 })
+    expect(clearTimeoutSpy).toHaveBeenCalled()
+
+    const hangingFetch = vi.fn((_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => {
+        const error = new Error('Aborted')
+        error.name = 'AbortError'
+        reject(error)
+      })
+    }))
+
+    const pending = loadCircuits({ fetchImpl: hangingFetch, timeoutMs: 25 })
+    const expectation = expect(pending).rejects.toThrow('请求超时，请检查网络连接')
+    pending.catch(() => {})
+    await vi.advanceTimersByTimeAsync(25)
+    await expectation
+    expect(clearTimeoutSpy.mock.calls.length).toBeGreaterThanOrEqual(2)
   })
 })
