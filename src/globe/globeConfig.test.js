@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   getCameraPositionForViewport,
   getFogRangeForViewport,
+  getGlobeRenderProfile,
   getGlobeScaleForViewport,
   getOrbitMaxDistanceForViewport,
   globeConfig,
@@ -93,6 +94,54 @@ describe('globeConfig', () => {
     expect(getCameraPositionForViewport(375)).toEqual([0, 0.1, 6.05])
     expect(getCameraPositionForViewport(Number.NaN, 800)).toEqual([0, 0.1, 6.05])
     expect(getGlobeScaleForViewport(undefined, undefined)).toBe(1)
+  })
+})
+
+describe('getGlobeRenderProfile', () => {
+  it('keeps the desktop globe density, dpr cap, and star count', () => {
+    expect(getGlobeRenderProfile()).toEqual({
+      dpr: [1, 2],
+      earthSegments: 128,
+      cloudSegments: 128,
+      atmosphereSegments: 96,
+      starsCount: 1800,
+    })
+    expect(getGlobeRenderProfile({ isMobile: false, platform: 'web' })).toEqual({
+      dpr: [1, 2],
+      earthSegments: 128,
+      cloudSegments: 128,
+      atmosphereSegments: 96,
+      starsCount: 1800,
+    })
+  })
+
+  it('lowers mobile density, dpr cap, and star count for phone viewports', () => {
+    expect(getGlobeRenderProfile({ isMobile: true })).toEqual({
+      dpr: [1, 1.5],
+      earthSegments: 64,
+      cloudSegments: 48,
+      atmosphereSegments: 48,
+      starsCount: 800,
+    })
+  })
+
+  it('uses the mobile profile for iOS even when the viewport is not marked mobile', () => {
+    expect(getGlobeRenderProfile({ isMobile: false, platform: 'ios' }).starsCount).toBe(800)
+    expect(getGlobeRenderProfile({ platform: ' iOS ' })).toMatchObject({
+      dpr: [1, 1.5],
+      earthSegments: 64,
+      cloudSegments: 48,
+      atmosphereSegments: 48,
+    })
+    expect(getGlobeRenderProfile({ isMobile: true, platform: 'IOS' }).dpr).toEqual([1, 1.5])
+  })
+
+  it('returns independent dpr tuples so callers cannot mutate the shared profile', () => {
+    const first = getGlobeRenderProfile({ isMobile: false, platform: 'web' })
+    const second = getGlobeRenderProfile({ isMobile: false, platform: 'web' })
+    first.dpr[1] = 9
+    expect(second.dpr).toEqual([1, 2])
+    expect(getGlobeRenderProfile({ isMobile: false, platform: 'web' }).dpr).toEqual([1, 2])
   })
 })
 

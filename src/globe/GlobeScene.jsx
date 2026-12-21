@@ -5,11 +5,19 @@ import { AdditiveBlending, BackSide } from 'three'
 import {
   getCameraPositionForViewport,
   getFogRangeForViewport,
+  getGlobeRenderProfile,
   getGlobeScaleForViewport,
   getOrbitMaxDistanceForViewport,
   globeConfig,
 } from './globeConfig'
-import { isMobileViewport } from '../features/app-state/useViewportMode'
+import {
+  attachWebGLContextRecovery,
+  clampFrameDelta,
+  isPageHidden,
+  readDocumentVisibility,
+  subscribeVisibilityChange,
+} from './globeRuntime'
+import { isMobileViewport, useViewportMode } from '../features/app-state/useViewportMode'
 import { GlobeMarker } from './GlobeMarker'
 import { getFocusedGlobeRotation } from './geo'
 import { refocusGlobeOnCircuit, stepFocusQuaternion } from './globeFocus'
@@ -22,6 +30,8 @@ function Earth({
   hoveredCircuitId,
   compareCircuitIds = [],
   suppressTooltips = false,
+  paused = false,
+  renderProfile,
   onHoverCircuit,
   onSelectCircuit,
 }) {
@@ -47,19 +57,23 @@ function Earth({
   ])
 
   useFrame((_, delta) => {
+    if (paused) return
+
+    const frameDelta = clampFrameDelta(delta)
+
     if (earthRef.current?.quaternion && targetRotation) {
-      stepFocusQuaternion(earthRef.current.quaternion, targetRotation, delta, 3.8)
+      stepFocusQuaternion(earthRef.current.quaternion, targetRotation, frameDelta, 3.8)
     }
 
     if (cloudsRef.current) {
-      cloudsRef.current.rotation.y += delta * 0.018
+      cloudsRef.current.rotation.y += frameDelta * 0.018
     }
   })
 
   return (
     <group ref={earthRef} rotation={initialRotation} scale={globeScale}>
       <mesh>
-        <sphereGeometry args={[2, 128, 128]} />
+        <sphereGeometry args={[2, renderProfile.earthSegments, renderProfile.earthSegments]} />
         <meshStandardMaterial
           map={earthMap}
           normalMap={normalMap}
@@ -69,7 +83,7 @@ function Earth({
       </mesh>
 
       <mesh ref={cloudsRef}>
-        <sphereGeometry args={[2.018, 128, 128]} />
+        <sphereGeometry args={[2.018, renderProfile.cloudSegments, renderProfile.cloudSegments]} />
         <meshStandardMaterial
           map={cloudMap}
           transparent
@@ -79,7 +93,7 @@ function Earth({
       </mesh>
 
       <mesh scale={1.035}>
-        <sphereGeometry args={[2, 96, 96]} />
+        <sphereGeometry args={[2, renderProfile.atmosphereSegments, renderProfile.atmosphereSegments]} />
         <meshBasicMaterial
           color="#5ab8ff"
           transparent
@@ -103,6 +117,7 @@ function Earth({
             selected={selected}
             compared={compared}
             hovered={hovered}
+            paused={paused}
             suppressTooltip={suppressTooltips}
             onHover={onHoverCircuit}
             onSelect={onSelectCircuit}
@@ -209,6 +224,17 @@ function ResponsiveFog() {
   return <fog attach="fog" color="#050914" near={fogNear} far={fogFar} />
 }
 
+function GlobeRecoveryOverlay({ onReload }) {
+  return (
+    <div className="globeRecoveryOverlay" role="status" aria-live="polite">
+      <p>3D 地球正在恢复渲染…</p>
+      <button type="button" onClick={onReload}>
+        重新加载视图
+      </button>
+    </div>
+  )
+}
+
 export function GlobeScene({
   circuits = [],
   selectedCircuitId,
@@ -221,39 +247,90 @@ export function GlobeScene({
   onUserControlGlobe,
 }) {
   const earthRef = useRef(null)
+  const detachContextRef = useRef(null)
   const [camera] = useState(readInitialCamera)
+  const isMobile = useViewportMode()
+  const renderProfile = useMemo(() => getGlobeRenderProfile({ isMobile }), [isMobile])
+  const [animationsPaused, setAnimationsPaused] = useState(() =>
+    isPageHidden(readDocumentVisibility(typeof document === 'undefined' ? undefined : document)),
+  )
+  const [contextLost, setContextLost] = useState(false)
+  const [canvasKey, setCanvasKey] = useState(0)
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+
+    return subscribeVisibilityChange(document, (visibilityState) => {
+      setAnimationsPaused(isPageHidden(visibilityState))
+    })
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      detachContextRef.current?.()
+      detachContextRef.current = null
+    }
+  }, [canvasKey])
+
+  const handleCanvasCreated = ({ gl }) => {
+    detachContextRef.current?.()
+    detachContextRef.current = attachWebGLContextRecovery(gl?.domElement, {
+      onLost: () => setContextLost(true),
+      onRestored: () => setContextLost(false),
+    })
+  }
+
+  const handleReloadView = () => {
+    setContextLost(false)
+    setCanvasKey((current) => current + 1)
+  }
 
   return (
-    <Canvas
-      className="globeCanvas"
-      camera={camera}
-      dpr={[1, 2]}
-      gl={{ antialias: true, alpha: true }}
-    >
-      <color attach="background" args={['#050914']} />
-      <ResponsiveFog />
-      <SceneLights />
-      <ResponsiveCamera />
-      <Stars radius={90} depth={48} count={1800} factor={3.2} saturation={0} fade speed={0.35} />
-
-      <Suspense fallback={null}>
-        <Earth
-          earthRef={earthRef}
-          circuits={circuits}
-          selectedCircuitId={selectedCircuitId}
-          focusedCircuitId={focusedCircuitId}
-          hoveredCircuitId={hoveredCircuitId}
-          compareCircuitIds={compareCircuitIds}
-          suppressTooltips={suppressTooltips}
-          onHoverCircuit={onHoverCircuit}
-          onSelectCircuit={onSelectCircuit}
+    <>
+      <Canvas
+        key={canvasKey}
+        className="globeCanvas"
+        camera={camera}
+        dpr={renderProfile.dpr}
+        gl={{ antialias: true, alpha: true }}
+        onCreated={handleCanvasCreated}
+      >
+        <color attach="background" args={['#050914']} />
+        <ResponsiveFog />
+        <SceneLights />
+        <ResponsiveCamera />
+        <Stars
+          radius={90}
+          depth={48}
+          count={renderProfile.starsCount}
+          factor={3.2}
+          saturation={0}
+          fade
+          speed={0.35}
         />
-        <Preload all />
-      </Suspense>
 
-      <ResponsiveOrbitControls onUserControlGlobe={onUserControlGlobe} />
-      <GlobeFocusController earthRef={earthRef} focusedCircuitId={focusedCircuitId} />
-    </Canvas>
+        <Suspense fallback={null}>
+          <Earth
+            earthRef={earthRef}
+            circuits={circuits}
+            selectedCircuitId={selectedCircuitId}
+            focusedCircuitId={focusedCircuitId}
+            hoveredCircuitId={hoveredCircuitId}
+            compareCircuitIds={compareCircuitIds}
+            suppressTooltips={suppressTooltips}
+            paused={animationsPaused}
+            renderProfile={renderProfile}
+            onHoverCircuit={onHoverCircuit}
+            onSelectCircuit={onSelectCircuit}
+          />
+          <Preload all />
+        </Suspense>
+
+        <ResponsiveOrbitControls onUserControlGlobe={onUserControlGlobe} />
+        <GlobeFocusController earthRef={earthRef} focusedCircuitId={focusedCircuitId} />
+      </Canvas>
+      {contextLost ? <GlobeRecoveryOverlay onReload={handleReloadView} /> : null}
+    </>
   )
 }
 

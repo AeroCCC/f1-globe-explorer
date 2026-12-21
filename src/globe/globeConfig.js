@@ -98,3 +98,46 @@ export function getFogRangeForViewport(width, height) {
 function roundFogDistance(value) {
   return Math.round(value * 1000) / 1000
 }
+
+const DESKTOP_RENDER_PROFILE = {
+  dpr: [1, 2],
+  earthSegments: 128,
+  cloudSegments: 128,
+  atmosphereSegments: 96,
+  starsCount: 1800,
+}
+
+const MOBILE_RENDER_PROFILE = {
+  dpr: [1, 1.5],
+  earthSegments: 64,
+  cloudSegments: 48,
+  atmosphereSegments: 48,
+  starsCount: 800,
+}
+
+function readDefaultPlatform() {
+  return import.meta.env?.VITE_PLATFORM
+}
+
+function isIosPlatform(platform) {
+  return typeof platform === 'string' && platform.trim().toLowerCase() === 'ios'
+}
+
+function cloneRenderProfile(profile) {
+  return {
+    dpr: [...profile.dpr],
+    earthSegments: profile.earthSegments,
+    cloudSegments: profile.cloudSegments,
+    atmosphereSegments: profile.atmosphereSegments,
+    starsCount: profile.starsCount,
+  }
+}
+
+export function getGlobeRenderProfile({ isMobile, platform } = {}) {
+  const resolvedPlatform = platform === undefined ? readDefaultPlatform() : platform
+  if (Boolean(isMobile) || isIosPlatform(resolvedPlatform)) {
+    return cloneRenderProfile(MOBILE_RENDER_PROFILE)
+  }
+
+  return cloneRenderProfile(DESKTOP_RENDER_PROFILE)
+}

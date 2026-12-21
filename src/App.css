@@ -89,6 +89,39 @@
   touch-action: none;
 }
 
+.globeRecoveryOverlay {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: rgba(5, 9, 20, 0.72);
+  color: #f7fbff;
+  text-align: center;
+}
+
+.globeRecoveryOverlay p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.globeRecoveryOverlay button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(247, 251, 255, 0.28);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f7fbff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .globeTooltipWrapper {
   pointer-events: none;
 }
@@ -1351,6 +1384,20 @@
   .circuitCompareCard dd,
   .circuitCompareNote,
   .circuitCompareDelta {
+    overflow-wrap: anywhere;
+  }
+
+  .circuitCompareBars .barList div,
+  .circuitCompareCard .barList div {
+    grid-template-columns: minmax(0, 1.15fr) minmax(28px, 1fr) minmax(1.35rem, auto);
+    gap: 6px;
+  }
+
+  .circuitCompareBars .barList span,
+  .circuitCompareCard .barList span,
+  .circuitCompareBars .barList strong,
+  .circuitCompareCard .barList strong {
+    min-width: 0;
     overflow-wrap: anywhere;
   }
 }
