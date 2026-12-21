@@ -11,7 +11,16 @@ function formatLength(value) {
   return `${value.toFixed(3)} 公里`
 }
 
-export function CircuitDrawer({ circuit, open, activeTab, onTabChange, onClose }) {
+export function CircuitDrawer({
+  circuit,
+  open,
+  activeTab,
+  onTabChange,
+  onClose,
+  compareIds = [],
+  onToggleCompare,
+  onOpenCompare,
+}) {
   const [generatedAiInsight, setGeneratedAiInsight] = useState(null)
   const [aiGenerationState, setAiGenerationState] = useState({ status: 'idle', message: '' })
   const backdropPointerDownRef = useRef(false)
@@ -38,6 +47,10 @@ export function CircuitDrawer({ circuit, open, activeTab, onTabChange, onClose }
     if (!shouldCloseDrawerBackdrop(pointerDownOnBackdrop, event.detail)) return
     onClose?.()
   }
+
+  const compareCount = compareIds.length
+  const isCompared = compareIds.includes(circuit.circuitId)
+  const compareToggleLabel = isCompared ? `已加入对比（${compareCount}/2）` : '加入对比'
 
   const handleGenerateAiInsight = async () => {
     setAiGenerationState({
@@ -117,6 +130,17 @@ export function CircuitDrawer({ circuit, open, activeTab, onTabChange, onClose }
         {circuit.tags.map((tag) => (
           <span key={tag}>{tag}</span>
         ))}
+      </div>
+
+      <div className="drawerCompareActions">
+        <button type="button" onClick={() => onToggleCompare?.(circuit.circuitId)}>
+          {compareToggleLabel}
+        </button>
+        {compareCount >= 1 ? (
+          <button type="button" onClick={() => onOpenCompare?.()}>
+            开始对比（{compareCount}/2）
+          </button>
+        ) : null}
       </div>
 
       <nav className="drawerTabs" aria-label="赛道详情">
