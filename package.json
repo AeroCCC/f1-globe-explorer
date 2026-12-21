@@ -9,6 +9,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:ios": "vite build --mode ios",
+    "cap:copy:ios": "npm run build:ios && npx cap copy ios",
+    "cap:sync:ios": "npm run build:ios && npx cap sync ios",
     "test": "vitest run",
     "lint": "eslint .",
     "db:migrate": "node server/db/migrate.js",
@@ -26,6 +29,9 @@
     "three": "^0.184.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
     "@eslint/js": "^10.0.1",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",

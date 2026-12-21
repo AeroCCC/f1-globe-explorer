@@ -25,3 +25,13 @@ dist-ssr
 *.sw?
 
 .vercel
+
+# Capacitor iOS generated web assets and native build artifacts
+ios/App/App/public/
+ios/App/Pods/
+ios/App/build/
+ios/App/CapApp-SPM/symlinks/
+ios/DerivedData/
+*.ipa
+*.p12
+*.mobileprovision
