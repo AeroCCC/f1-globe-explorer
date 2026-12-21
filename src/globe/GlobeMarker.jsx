@@ -6,7 +6,16 @@ import { GlobeTooltip } from './GlobeTooltip'
 import { MARKER_HIT_RADIUS, isNonPrimaryPointer, shouldIgnoreMarkerHover, trackMarkerPointer } from './markerPointer'
 import { getMarkerVisualState } from './markerVisuals'
 
-export function GlobeMarker({ circuit, selected, compared = false, hovered, suppressTooltip = false, onHover, onSelect }) {
+export function GlobeMarker({
+  circuit,
+  selected,
+  compared = false,
+  hovered,
+  paused = false,
+  suppressTooltip = false,
+  onHover,
+  onSelect,
+}) {
   const coreRef = useRef()
   const haloRef = useRef()
   const ringRef = useRef()
@@ -19,6 +28,8 @@ export function GlobeMarker({ circuit, selected, compared = false, hovered, supp
   )
 
   useFrame(({ clock }) => {
+    if (paused) return
+
     const visual = getMarkerVisualState({ selected, compared, hovered, elapsed: clock.elapsedTime })
 
     if (coreRef.current) {
