@@ -4,14 +4,18 @@ import { useCircuitsResource } from './features/app-state/useCircuitsResource'
 import { useCircuitSearch } from './features/app-state/useCircuitSearch'
 import { useGlobeSelection } from './features/app-state/useGlobeSelection'
 import { useSelectedCircuit } from './features/app-state/useSelectedCircuit'
+import { useViewportMode } from './features/app-state/useViewportMode'
 import { CircuitDrawer } from './features/drawer/CircuitDrawer'
 import { CircuitSearchModal } from './features/search/CircuitSearchModal'
 import { BottomStatusBar } from './features/status/BottomStatusBar'
 import './App.css'
 
 function App() {
+  const isMobile = useViewportMode()
   const circuitsResource = useCircuitsResource()
-  const selection = useSelectedCircuit(circuitsResource.circuits)
+  const selection = useSelectedCircuit(circuitsResource.circuits, {
+    initialDrawerOpen: !isMobile,
+  })
   const globeSelection = useGlobeSelection()
   const tabResources = useCircuitTabResources({
     selectedCircuit: selection.selectedCircuit,
@@ -38,6 +42,9 @@ function App() {
           <span className="brandMark" aria-hidden="true" />
           <span>F1 全球赛道探索器</span>
         </a>
+        <button className="brandSearchButton" type="button" onClick={circuitSearch.openSearch}>
+          搜索
+        </button>
       </header>
 
       <section className="globeStage" aria-label="可交互 3D 地球">
@@ -74,6 +81,7 @@ function App() {
         onCompositionStart={() => circuitSearch.setComposing(true)}
         onCompositionEnd={() => circuitSearch.setComposing(false)}
         onKeyDown={circuitSearch.handleKeyDown}
+        showShortcut={!isMobile}
       />
 
       <BottomStatusBar

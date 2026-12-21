@@ -4,9 +4,12 @@ import { OrbitControls, Preload, Stars, useTexture } from '@react-three/drei'
 import { AdditiveBlending, BackSide } from 'three'
 import {
   getCameraPositionForViewport,
+  getFogRangeForViewport,
   getGlobeScaleForViewport,
+  getOrbitMaxDistanceForViewport,
   globeConfig,
 } from './globeConfig'
+import { isMobileViewport } from '../features/app-state/useViewportMode'
 import { GlobeMarker } from './GlobeMarker'
 import { getFocusedGlobeRotation } from './geo'
 import { refocusGlobeOnCircuit, stepFocusQuaternion } from './globeFocus'
@@ -87,12 +90,15 @@ function Earth({
       {circuits.map((circuit) => {
         const selected = circuit.circuitId === selectedCircuitId
 
+        const hovered =
+          circuit.circuitId === hoveredCircuitId || (!isMobileViewport(size.width) && selected)
+
         return (
           <GlobeMarker
             key={circuit.circuitId}
             circuit={circuit}
             selected={selected}
-            hovered={selected || circuit.circuitId === hoveredCircuitId}
+            hovered={hovered}
             onHover={onHoverCircuit}
             onSelect={onSelectCircuit}
           />
@@ -118,6 +124,8 @@ function SceneLights() {
 function GlobeFocusController({ earthRef, focusedCircuitId }) {
   const camera = useThree((state) => state.camera)
   const controls = useThree((state) => state.controls)
+  const width = useThree((state) => state.size.width)
+  const height = useThree((state) => state.size.height)
   const previousFocusedCircuitId = useRef(focusedCircuitId)
 
   useFrame(() => {
@@ -127,7 +135,12 @@ function GlobeFocusController({ earthRef, focusedCircuitId }) {
     // OrbitControls moves the camera. Circuit focus rotates the earth against the
     // default camera, so a new focus bakes that orbit into the earth and eases back.
     if (focusedCircuitId && earthRef.current) {
-      refocusGlobeOnCircuit(earthRef.current, camera, controls, getCameraPositionForViewport())
+      refocusGlobeOnCircuit(
+        earthRef.current,
+        camera,
+        controls,
+        getCameraPositionForViewport(width, height),
+      )
     }
 
     previousFocusedCircuitId.current = focusedCircuitId
@@ -136,17 +149,59 @@ function GlobeFocusController({ earthRef, focusedCircuitId }) {
   return null
 }
 
+function ResponsiveOrbitControls({ onUserControlGlobe }) {
+  const width = useThree((state) => state.size.width)
+  const height = useThree((state) => state.size.height)
+
+  return (
+    <OrbitControls
+      makeDefault
+      target={[0, 0, 0]}
+      enablePan={globeConfig.controls.enablePan}
+      enableDamping={globeConfig.controls.enableDamping}
+      dampingFactor={globeConfig.controls.dampingFactor}
+      rotateSpeed={globeConfig.controls.rotateSpeed}
+      zoomSpeed={globeConfig.controls.zoomSpeed}
+      minDistance={globeConfig.controls.minDistance}
+      maxDistance={getOrbitMaxDistanceForViewport(width, height)}
+      onStart={onUserControlGlobe}
+    />
+  )
+}
+
 function ResponsiveCamera() {
-  const { camera, size } = useThree()
+  const camera = useThree((state) => state.camera)
+  const controls = useThree((state) => state.controls)
+  const width = useThree((state) => state.size.width)
+  const height = useThree((state) => state.size.height)
+  const controlsRef = useRef(null)
+  const appliedPositionRef = useRef(null)
 
   useEffect(() => {
-    const [x, y, z] = getCameraPositionForViewport(size.width, size.height)
+    controlsRef.current = controls
+  }, [controls])
+
+  useEffect(() => {
+    const [x, y, z] = getCameraPositionForViewport(width, height)
+    const previous = appliedPositionRef.current
+    if (previous && previous[0] === x && previous[1] === y && previous[2] === z) return
+
+    appliedPositionRef.current = [x, y, z]
     camera.position.set(x, y, z)
     camera.lookAt(0, 0, 0)
     camera.updateProjectionMatrix()
-  }, [camera, size.height, size.width])
+    controlsRef.current?.update?.()
+  }, [camera, height, width])
 
   return null
+}
+
+function ResponsiveFog() {
+  const width = useThree((state) => state.size.width)
+  const height = useThree((state) => state.size.height)
+  const [fogNear, fogFar] = getFogRangeForViewport(width, height)
+
+  return <fog attach="fog" color="#050914" near={fogNear} far={fogFar} />
 }
 
 export function GlobeScene({
@@ -159,16 +214,17 @@ export function GlobeScene({
   onUserControlGlobe,
 }) {
   const earthRef = useRef(null)
+  const [camera] = useState(readInitialCamera)
 
   return (
     <Canvas
       className="globeCanvas"
-      camera={globeConfig.camera}
+      camera={camera}
       dpr={[1, 2]}
       gl={{ antialias: true, alpha: true }}
     >
       <color attach="background" args={['#050914']} />
-      <fog attach="fog" args={['#050914', 7, 16]} />
+      <ResponsiveFog />
       <SceneLights />
       <ResponsiveCamera />
       <Stars radius={90} depth={48} count={1800} factor={3.2} saturation={0} fade speed={0.35} />
@@ -186,19 +242,20 @@ export function GlobeScene({
         <Preload all />
       </Suspense>
 
-      <OrbitControls
-        makeDefault
-        target={[0, 0, 0]}
-        enablePan={globeConfig.controls.enablePan}
-        enableDamping={globeConfig.controls.enableDamping}
-        dampingFactor={globeConfig.controls.dampingFactor}
-        rotateSpeed={globeConfig.controls.rotateSpeed}
-        zoomSpeed={globeConfig.controls.zoomSpeed}
-        minDistance={globeConfig.controls.minDistance}
-        maxDistance={globeConfig.controls.maxDistance}
-        onStart={onUserControlGlobe}
-      />
+      <ResponsiveOrbitControls onUserControlGlobe={onUserControlGlobe} />
       <GlobeFocusController earthRef={earthRef} focusedCircuitId={focusedCircuitId} />
     </Canvas>
   )
+}
+
+function readInitialCamera() {
+  const position =
+    typeof window === 'undefined'
+      ? globeConfig.camera.position
+      : getCameraPositionForViewport(window.innerWidth, window.innerHeight)
+
+  return {
+    position,
+    fov: globeConfig.camera.fov,
+  }
 }

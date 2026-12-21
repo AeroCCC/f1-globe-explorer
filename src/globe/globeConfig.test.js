@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   getCameraPositionForViewport,
+  getFogRangeForViewport,
   getGlobeScaleForViewport,
+  getOrbitMaxDistanceForViewport,
   globeConfig,
 } from './globeConfig'
 
@@ -38,4 +40,80 @@ describe('globeConfig', () => {
     expect(getGlobeScaleForViewport(1440, 900)).toBe(1)
     expect(getGlobeScaleForViewport(800, 900)).toBe(1)
   })
+
+  it('keeps the desktop orbit limit for widths above the mobile breakpoint', () => {
+    expect(getOrbitMaxDistanceForViewport(1440, 900)).toBe(globeConfig.controls.maxDistance)
+    expect(getOrbitMaxDistanceForViewport(800, 900)).toBe(8)
+    expect(getOrbitMaxDistanceForViewport(769, 1200)).toBe(8)
+  })
+
+  it('pulls the portrait phone camera back so the earth is not cropped on the sides', () => {
+    for (const viewport of [
+      [375, 667],
+      [375, 812],
+      [390, 844],
+      [430, 932],
+    ]) {
+      expectPortraitGlobeFits(viewport[0], viewport[1], { scale: 1 })
+    }
+  })
+
+  it('shrinks the globe only when a very narrow portrait frame would pass the orbit limit', () => {
+    const [width, height] = [180, 900]
+    const scale = getGlobeScaleForViewport(width, height)
+
+    expect(scale).toBeLessThan(1)
+    expectPortraitGlobeFits(width, height)
+  })
+
+  it('keeps the desktop fog range and shifts portrait fog behind the pulled-back camera', () => {
+    expect(getFogRangeForViewport(1440, 900)).toEqual([7, 16])
+    expect(getFogRangeForViewport(800, 900)).toEqual([7, 16])
+    expect(getFogRangeForViewport(700, 400)).toEqual([7, 16])
+    expect(getFogRangeForViewport(375)).toEqual([7, 16])
+
+    for (const [width, height] of [
+      [375, 812],
+      [390, 844],
+      [430, 932],
+    ]) {
+      const position = getCameraPositionForViewport(width, height)
+      const distance = Math.hypot(position[0], position[1], position[2])
+      const [near, far] = getFogRangeForViewport(width, height)
+
+      expect(near).toBeCloseTo(Math.max(7, distance + 0.95), 3)
+      expect(far).toBeCloseTo(near + 9, 3)
+      expect(near).toBeGreaterThan(distance)
+    }
+  })
+
+  it('keeps landscape and non-finite viewports on the desktop framing', () => {
+    expect(getCameraPositionForViewport(700, 400)).toEqual([0, 0.1, 6.05])
+    expect(getGlobeScaleForViewport(700, 400)).toBe(1)
+    expect(getCameraPositionForViewport(375)).toEqual([0, 0.1, 6.05])
+    expect(getCameraPositionForViewport(Number.NaN, 800)).toEqual([0, 0.1, 6.05])
+    expect(getGlobeScaleForViewport(undefined, undefined)).toBe(1)
+  })
 })
+
+const EARTH_OUTER_RADIUS = 2.12
+
+function expectPortraitGlobeFits(width, height, { scale: expectedScale } = {}) {
+  const position = getCameraPositionForViewport(width, height)
+  const scale = getGlobeScaleForViewport(width, height)
+  const distance = Math.hypot(position[0], position[1], position[2])
+  const orbitMax = getOrbitMaxDistanceForViewport(width, height)
+
+  expect(position[0]).toBe(0)
+  expect(position[1]).toBe(0.1)
+  expect(position[2]).toBeGreaterThan(6.05)
+  expect(distance).toBeLessThanOrEqual(orbitMax)
+  expect(orbitMax).toBeGreaterThan(globeConfig.controls.maxDistance)
+  expect(horizontalVisibleRadius(width, height, distance)).toBeGreaterThanOrEqual(EARTH_OUTER_RADIUS * scale - 1e-6)
+  if (expectedScale != null) expect(scale).toBe(expectedScale)
+}
+
+function horizontalVisibleRadius(width, height, distance) {
+  const verticalHalf = (42 * Math.PI) / 360
+  return distance * Math.sin(Math.atan(Math.tan(verticalHalf) * (width / height)))
+}
