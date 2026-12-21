@@ -1,0 +1,12 @@
+{
+  "appId": "com.aeroccc.gpglobe",
+  "appName": "GP 赛道地球仪",
+  "webDir": "dist",
+  "server": {
+    "iosScheme": "capacitor"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#050914"
+  }
+}
