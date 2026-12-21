@@ -1,6 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { shouldCloseDrawerBackdrop } from '../drawer/backdropClose'
 import { DrawerStateRenderer } from '../drawer/DrawerStateRenderer'
+import {
+  buildCompareSharePayload,
+  canShareContent,
+  shareContent,
+  triggerHaptic,
+} from '../../platform/nativeBridge'
 import { buildCircuitCompareModel } from './circuitCompare'
 
 function formatLength(value) {
@@ -43,6 +49,13 @@ export function CircuitCompareModal({
   if (!open) return null
 
   const model = buildCircuitCompareModel(leftCircuit, rightCircuit)
+  // 与抽屉相同：仅在分享真正可用时挂载按钮，避免对比浮层出现无法点击的入口。
+  const shareAvailable = canShareContent()
+
+  const handleShareCompare = () => {
+    triggerHaptic('light')
+    void shareContent(buildCompareSharePayload(leftCircuit, rightCircuit, model))
+  }
 
   const handleBackdropPointerDown = () => {
     backdropPointerDownRef.current = true
@@ -80,7 +93,19 @@ export function CircuitCompareModal({
             <h2>赛道对比</h2>
           </div>
           <div className="circuitCompareHeaderActions">
-            <button type="button" onClick={() => onSwap?.()} disabled={compareIds.length < 2}>
+            {shareAvailable ? (
+              <button type="button" onClick={handleShareCompare} disabled={!leftCircuit || !rightCircuit}>
+                分享对比
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light')
+                onSwap?.()
+              }}
+              disabled={compareIds.length < 2}
+            >
               互换
             </button>
             <button type="button" onClick={() => onClear?.()}>
@@ -193,7 +218,10 @@ function CompareSlot({ slotIndex, circuit, circuits, compareIds, placeholder = '
         <select
           value={circuit?.circuitId ?? ''}
           aria-label={slotIndex === 0 ? '选择左侧赛道' : '选择右侧赛道'}
-          onChange={(event) => onSlotChange?.(slotIndex, event.target.value)}
+          onChange={(event) => {
+            triggerHaptic('light')
+            onSlotChange?.(slotIndex, event.target.value)
+          }}
         >
           <option value="">{placeholder}</option>
           {circuits.map((item) => (

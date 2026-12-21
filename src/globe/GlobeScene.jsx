@@ -15,8 +15,8 @@ import {
   clampFrameDelta,
   isPageHidden,
   readDocumentVisibility,
-  subscribeVisibilityChange,
 } from './globeRuntime'
+import { subscribeAppVisibility } from '../platform/nativeBridge'
 import { isMobileViewport, useViewportMode } from '../features/app-state/useViewportMode'
 import { GlobeMarker } from './GlobeMarker'
 import { getFocusedGlobeRotation } from './geo'
@@ -258,9 +258,8 @@ export function GlobeScene({
   const [canvasKey, setCanvasKey] = useState(0)
 
   useEffect(() => {
-    if (typeof document === 'undefined') return undefined
-
-    return subscribeVisibilityChange(document, (visibilityState) => {
+    // 同时覆盖浏览器 visibilitychange 与原生 iOS appStateChange；卸载时必须跑完返回的清理函数。
+    return subscribeAppVisibility((visibilityState) => {
       setAnimationsPaused(isPageHidden(visibilityState))
     })
   }, [])

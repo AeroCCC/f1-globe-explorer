@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { generateAiInsight } from '../api/aiInsightClient'
+import {
+  buildCircuitSharePayload,
+  canShareContent,
+  shareContent,
+  triggerHaptic,
+} from '../../platform/nativeBridge'
 import { shouldCloseDrawerBackdrop } from './backdropClose'
 import { CircuitAiTab } from './CircuitAiTab'
 import { CircuitCalendarTab } from './CircuitCalendarTab'
@@ -51,6 +57,13 @@ export function CircuitDrawer({
   const compareCount = compareIds.length
   const isCompared = compareIds.includes(circuit.circuitId)
   const compareToggleLabel = isCompared ? `已加入对比（${compareCount}/2）` : '加入对比'
+  // 渲染期同步判断分享能力，不可用时不挂载按钮，避免 Web 桌面出现死按钮。
+  const shareAvailable = canShareContent()
+
+  const handleShareCircuit = () => {
+    triggerHaptic('light')
+    void shareContent(buildCircuitSharePayload(circuit))
+  }
 
   const handleGenerateAiInsight = async () => {
     setAiGenerationState({
@@ -132,13 +145,30 @@ export function CircuitDrawer({
         ))}
       </div>
 
-      <div className="drawerCompareActions">
-        <button type="button" onClick={() => onToggleCompare?.(circuit.circuitId)}>
+      <div className={`drawerCompareActions${shareAvailable ? ' hasShare' : ''}`}>
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic('light')
+            onToggleCompare?.(circuit.circuitId)
+          }}
+        >
           {compareToggleLabel}
         </button>
         {compareCount >= 1 ? (
-          <button type="button" onClick={() => onOpenCompare?.()}>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light')
+              onOpenCompare?.()
+            }}
+          >
             开始对比（{compareCount}/2）
+          </button>
+        ) : null}
+        {shareAvailable ? (
+          <button className="drawerShareButton" type="button" onClick={handleShareCircuit}>
+            分享
           </button>
         ) : null}
       </div>
@@ -149,7 +179,10 @@ export function CircuitDrawer({
             key={tab.id}
             className={activeTab === tab.id ? 'isActive' : ''}
             type="button"
-            onClick={() => onTabChange(tab.id)}
+            onClick={() => {
+              if (tab.id !== activeTab) triggerHaptic('selection')
+              onTabChange(tab.id)
+            }}
           >
             {tab.label}
           </button>

@@ -747,11 +747,26 @@
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .drawerCompareActions button:last-child {
   border-color: #e10600;
   background: rgba(225, 6, 0, 0.16);
+}
+
+.drawerCompareActions.hasShare button:last-child {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: transparent;
+}
+
+.drawerCompareActions.hasShare button:nth-last-child(2) {
+  border-color: #e10600;
+  background: rgba(225, 6, 0, 0.16);
+}
+
+.drawerCompareActions .drawerShareButton {
+  grid-column: 1 / -1;
 }
 
 .drawerCompareActions button:hover,
@@ -838,6 +853,7 @@
 .circuitCompareHeaderActions button,
 .circuitCompareSlot button {
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .circuitCompareHeaderActions button:disabled,
@@ -1369,6 +1385,11 @@
 
   .circuitCompareHeader {
     flex-direction: column;
+  }
+
+  .circuitCompareHeaderActions {
+    width: 100%;
+    justify-content: flex-start;
   }
 
   .circuitCompareSlots,

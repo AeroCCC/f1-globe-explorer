@@ -74,6 +74,7 @@ describe('CircuitCompareModal', () => {
     expect(html).toContain('互换')
     expect(html).toContain('清空')
     expect(html).toContain('关闭')
+    expect(html).not.toContain('分享对比')
     expect(html).toContain('定位到地球')
     expect(html).toContain('barList')
     expect(html).toContain('夏尔·勒克莱尔')
