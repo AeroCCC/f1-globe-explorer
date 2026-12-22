@@ -1,0 +1,53 @@
+# Codemagic 云端构建：在 Apple Developer / App Store Connect 就绪后，
+# 将 Integration 名称与 APP_STORE_APPLE_ID 替换为真实值即可提交 TestFlight。
+workflows:
+  ios-testflight:
+    name: iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      # 在 Codemagic 控制台创建 App Store Connect Integration 后，把名称改成实际值。
+      app_store_connect: app_store_connect_key
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.aeroccc.gpglobe
+      vars:
+        BUNDLE_ID: "com.aeroccc.gpglobe"
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+        # 账号就绪后，将占位符替换为 App Store Connect 中该 App 的 10 位数字 Apple ID。
+        APP_STORE_APPLE_ID: "YOUR_APP_STORE_APPLE_ID"
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Install npm dependencies
+        script: npm ci
+      - name: Build iOS web assets and sync Capacitor SPM
+        # cap:sync:ios 已包含 build:ios（注入生产域名与 VITE_PLATFORM=ios）并同步 SPM。
+        script: npm run cap:sync:ios
+      - name: Apply App Store signing profiles
+        script: xcode-project use-profiles
+      - name: Increment iOS build number
+        script: |
+          # 查询 TestFlight 最新 Build 号并 +1；首次尚无记录或查询失败时从 1 起。
+          LATEST_BUILD_NUMBER="$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || true)"
+          LATEST_BUILD_NUMBER="$(printf '%s' "$LATEST_BUILD_NUMBER" | tr -d '[:space:]')"
+          if [ -z "$LATEST_BUILD_NUMBER" ] || ! printf '%s' "$LATEST_BUILD_NUMBER" | grep -Eq '^[0-9]+$'; then
+            NEXT_BUILD_NUMBER=1
+          else
+            NEXT_BUILD_NUMBER=$((LATEST_BUILD_NUMBER + 1))
+          fi
+          echo "Next iOS build number: $NEXT_BUILD_NUMBER"
+          cd ios/App && agvtool new-version -all "$NEXT_BUILD_NUMBER"
+      - name: Build IPA from Capacitor SPM Xcode project
+        # 本工程是 Capacitor 9 SPM 架构，没有 CocoaPods .xcworkspace，必须使用 --project。
+        script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
