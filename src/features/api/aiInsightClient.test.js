@@ -162,7 +162,7 @@ describe('API request timeout', () => {
     await vi.advanceTimersByTimeAsync(8000)
     expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(false)
 
-    await vi.advanceTimersByTimeAsync(17000)
+    await vi.advanceTimersByTimeAsync(117000)
     await expectation
     expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(true)
   })

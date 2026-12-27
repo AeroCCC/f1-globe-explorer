@@ -46,7 +46,7 @@
 │   ├── App.jsx
 │   └── main.jsx
 ├── server/                 # 服务端共享逻辑
-│   ├── clients/            # DeepSeek、Jolpica 客户端
+│   ├── clients/            # AI Provider、DeepSeek、Jolpica 客户端
 │   ├── services/           # 赛道、AI 解读、历史导入服务
 │   ├── repositories/       # 数据访问层
 │   ├── dto/                # 数据转换
@@ -126,6 +126,57 @@ Node Engine: 24.x
 ```
 
 在 Vercel 项目环境变量中配置 `DATABASE_URL`、`DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL`。绑定 Neon Marketplace 时会自动注入数据库连接变量。
+
+## 可选：本地模型 Provider
+
+不设置任何 `AI_*` 环境变量时，后端继续走 DeepSeek，并读写 `track_engineering_v1` 缓存。以下变量全部可选：
+
+```env
+# AI_PROVIDER=deepseek
+# AI_BASE_URL=https://api.deepseek.com
+# AI_API_KEY=
+# AI_MODEL=deepseek-v4-flash
+# AI_INSIGHT_TYPE=track_engineering_v1
+# AI_TIMEOUT_MS=120000
+```
+
+切到本机 `llama-server` 时，推理服务只监听 `127.0.0.1`，不要对外开放 8081：
+
+```bash
+/opt/llama.cpp/build/bin/llama-server \
+  -m /opt/models/f1-qwen3-4b-Q4_K_M.gguf \
+  --host 127.0.0.1 --port 8081 \
+  -c 4096 -t 4 -np 1 \
+  --alias f1-track-insight
+```
+
+对应后端环境变量：
+
+```env
+AI_PROVIDER=openai-compatible
+AI_BASE_URL=http://127.0.0.1:8081/v1
+AI_API_KEY=local-placeholder
+AI_MODEL=f1-track-insight
+AI_INSIGHT_TYPE=track_engineering_v2_local
+AI_TIMEOUT_MS=120000
+```
+
+`v2` 缓存与 DeepSeek 的 `track_engineering_v1` 共存，互不覆盖。前端 POST 超时为 125 秒。若前面有 Nginx，只对 AI 生成接口放宽读超时，且必须大于后端超时：
+
+```nginx
+location ~ ^/api/circuits/[^/]+/ai-insight$ {
+    proxy_pass http://127.0.0.1:<Node端口>;
+    proxy_read_timeout 150s;
+    proxy_send_timeout 150s;
+}
+```
+
+一键回退 DeepSeek：把下面两行改回默认值（或不设置任何 `AI_*`），然后重启 Node 服务。`DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` 保持不变，v1 缓存不会被覆盖。
+
+```bash
+AI_PROVIDER=deepseek
+AI_INSIGHT_TYPE=track_engineering_v1
+```
 
 ## 文档
 

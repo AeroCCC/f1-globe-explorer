@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { circuitSeed } from '../../src/features/circuits/circuitSeed'
 import { ApiError } from '../http/apiResponse'
 import {
   buildAiInsightPrompt,
   createAiInsightService,
   parseAndValidateAiInsight,
+  resetAiGenerationControl,
 } from './aiInsightService'
 
 const marinaBay = circuitSeed.find((circuit) => circuit.circuitId === 'marina_bay')
@@ -168,3 +169,248 @@ describe('AI insight service', () => {
     )
   })
 })
+
+describe('AI insight generation control', () => {
+  const originalInsightType = process.env.AI_INSIGHT_TYPE
+  const originalTimeout = process.env.AI_TIMEOUT_MS
+  const originalProvider = process.env.AI_PROVIDER
+
+  afterEach(() => {
+    resetAiGenerationControl()
+    restoreEnv('AI_INSIGHT_TYPE', originalInsightType)
+    restoreEnv('AI_TIMEOUT_MS', originalTimeout)
+    restoreEnv('AI_PROVIDER', originalProvider)
+  })
+
+  it('defaults to track_engineering_v1 when AI_INSIGHT_TYPE is unset', async () => {
+    delete process.env.AI_INSIGHT_TYPE
+    const { service, repository } = createServiceWithClient()
+
+    await service.generateInsight('marina_bay')
+
+    expect(repository.getInsight).toHaveBeenCalledWith('marina_bay', 'track_engineering_v1')
+    expect(repository.upsertInsight).toHaveBeenCalledWith(
+      expect.objectContaining({ insightType: 'track_engineering_v1' }),
+    )
+  })
+
+  it('writes a separate cache type when AI_INSIGHT_TYPE is switched', async () => {
+    process.env.AI_INSIGHT_TYPE = 'track_engineering_v2_local'
+    const store = new Map()
+    const repository = {
+      getInsight: vi.fn(async (circuitId, insightType) => store.get(`${circuitId}:${insightType}`) ?? null),
+      upsertInsight: vi.fn(async (record) => {
+        store.set(`${record.circuitId}:${record.insightType}`, {
+          ...record,
+          createdAt: '2026-12-27T00:00:00.000Z',
+        })
+        return record
+      }),
+    }
+    const localClient = {
+      createJsonCompletion: vi.fn(async () => ({
+        content: JSON.stringify({ ...validInsight, summary: '本地模型总结' }),
+        modelName: 'f1-track-insight',
+      })),
+    }
+    const deepseekClient = {
+      createJsonCompletion: vi.fn(async () => ({
+        content: JSON.stringify(validInsight),
+        modelName: 'deepseek-v4-flash',
+      })),
+    }
+
+    store.set('marina_bay:track_engineering_v1', {
+      circuitId: 'marina_bay',
+      insightType: 'track_engineering_v1',
+      content: validInsight,
+      modelName: 'deepseek-v4-flash',
+      createdAt: '2026-05-30T00:00:00.000Z',
+    })
+
+    const localService = createAiInsightService({
+      repository,
+      aiProviderClient: localClient,
+      getCircuitDetail: async () => ({ data: marinaBay }),
+      getCircuitHistory: async () => ({ data: { recentWinners: [] } }),
+      getCircuitCalendar: async () => ({ data: { season: 2026 } }),
+    })
+
+    const generated = await localService.generateInsight('marina_bay')
+    expect(generated.data.insight.summary).toBe('本地模型总结')
+    expect(repository.upsertInsight).toHaveBeenCalledWith(
+      expect.objectContaining({ insightType: 'track_engineering_v2_local' }),
+    )
+    expect(store.get('marina_bay:track_engineering_v1').content.summary).toBe(validInsight.summary)
+
+    process.env.AI_INSIGHT_TYPE = 'track_engineering_v1'
+    const deepseekService = createAiInsightService({
+      repository,
+      deepseekClient,
+      getCircuitDetail: async () => ({ data: marinaBay }),
+      getCircuitHistory: async () => ({ data: { recentWinners: [] } }),
+      getCircuitCalendar: async () => ({ data: { season: 2026 } }),
+    })
+    const cached = await deepseekService.generateInsight('marina_bay')
+    expect(cached.data.cached).toBe(true)
+    expect(cached.data.modelName).toBe('deepseek-v4-flash')
+    expect(deepseekClient.createJsonCompletion).not.toHaveBeenCalled()
+  })
+
+  it('coalesces concurrent posts for the same circuit into one generation and releases the lock', async () => {
+    let resolveCompletion
+    const client = {
+      createJsonCompletion: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveCompletion = () =>
+              resolve({
+                content: JSON.stringify(validInsight),
+                modelName: 'deepseek-v4-flash',
+              })
+          }),
+      ),
+    }
+    const { service } = createServiceWithClient(client)
+
+    const first = service.generateInsight('marina_bay')
+    const second = service.generateInsight('marina_bay')
+    await vi.waitFor(() => expect(client.createJsonCompletion).toHaveBeenCalledTimes(1))
+    resolveCompletion()
+
+    const [firstResult, secondResult] = await Promise.all([first, second])
+    expect(firstResult.data.insight.summary).toBe(validInsight.summary)
+    expect(secondResult.data.insight.summary).toBe(validInsight.summary)
+    expect(client.createJsonCompletion).toHaveBeenCalledTimes(1)
+
+    client.createJsonCompletion.mockImplementation(async () => ({
+      content: JSON.stringify(validInsight),
+      modelName: 'deepseek-v4-flash',
+    }))
+    await service.generateInsight('marina_bay')
+    expect(client.createJsonCompletion).toHaveBeenCalledTimes(2)
+  })
+
+  it('releases the singleflight lock after a failed generation', async () => {
+    const client = {
+      createJsonCompletion: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('temporary failure'))
+        .mockResolvedValueOnce({
+          content: JSON.stringify(validInsight),
+          modelName: 'deepseek-v4-flash',
+        }),
+    }
+    const { service } = createServiceWithClient(client)
+
+    await expect(service.generateInsight('marina_bay')).rejects.toThrow('temporary failure')
+    await expect(service.generateInsight('marina_bay')).resolves.toMatchObject({
+      data: { insight: { summary: validInsight.summary } },
+    })
+    expect(client.createJsonCompletion).toHaveBeenCalledTimes(2)
+  })
+
+  it('runs only one generation at a time, queues the rest, and returns AI_BUSY when the queue is full', async () => {
+    const pendingResolvers = []
+    const client = {
+      createJsonCompletion: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            pendingResolvers.push(() =>
+              resolve({
+                content: JSON.stringify(validInsight),
+                modelName: 'deepseek-v4-flash',
+              }),
+            )
+          }),
+      ),
+    }
+    const { service } = createServiceWithClient(client, {
+      maxConcurrentGenerations: 1,
+      maxQueuedGenerations: 3,
+    })
+    const circuitIds = ['marina_bay', 'monaco', 'monza', 'suzuka', 'spa']
+
+    const first = service.generateInsight(circuitIds[0])
+    await vi.waitFor(() => expect(client.createJsonCompletion).toHaveBeenCalledTimes(1))
+
+    const queued = circuitIds.slice(1, 4).map((circuitId) => service.generateInsight(circuitId))
+    await vi.waitFor(() => expect(client.createJsonCompletion).toHaveBeenCalledTimes(1))
+    await Promise.resolve()
+    await Promise.resolve()
+
+    await expect(service.generateInsight(circuitIds[4])).rejects.toMatchObject(
+      new ApiError(503, 'AI_BUSY', '本地模型正忙，请稍后再试'),
+    )
+
+    pendingResolvers[0]()
+    await vi.waitFor(() => expect(client.createJsonCompletion).toHaveBeenCalledTimes(2))
+    pendingResolvers[1]()
+    await vi.waitFor(() => expect(client.createJsonCompletion).toHaveBeenCalledTimes(3))
+    pendingResolvers[2]()
+    await vi.waitFor(() => expect(client.createJsonCompletion).toHaveBeenCalledTimes(4))
+    pendingResolvers[3]()
+
+    await Promise.all([first, ...queued])
+    expect(client.createJsonCompletion).toHaveBeenCalledTimes(4)
+  })
+
+  it('returns AI_TIMEOUT and does not write cache when generation exceeds the timeout', async () => {
+    const { service, repository } = createServiceWithClient(
+      {
+        createJsonCompletion: vi.fn(() => new Promise(() => {})),
+      },
+      { timeoutMs: 20 },
+    )
+
+    await expect(service.generateInsight('marina_bay')).rejects.toMatchObject(
+      new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试'),
+    )
+    expect(repository.upsertInsight).not.toHaveBeenCalled()
+  })
+
+  it('returns AI_UNAVAILABLE and does not write cache when the local provider is down', async () => {
+    process.env.AI_PROVIDER = 'openai-compatible'
+    const { service, repository } = createServiceWithClient({
+      createJsonCompletion: vi.fn(async () => {
+        throw new ApiError(503, 'AI_UNAVAILABLE', '本地模型服务不可用，请稍后重试')
+      }),
+    })
+
+    await expect(service.generateInsight('marina_bay')).rejects.toMatchObject(
+      new ApiError(503, 'AI_UNAVAILABLE', '本地模型服务不可用，请稍后重试'),
+    )
+    expect(repository.upsertInsight).not.toHaveBeenCalled()
+  })
+})
+
+function createServiceWithClient(client, options = {}) {
+  const repository = {
+    getInsight: vi.fn(async () => null),
+    upsertInsight: vi.fn(async (record) => record),
+  }
+  const service = createAiInsightService({
+    repository,
+    aiProviderClient: client ?? {
+      createJsonCompletion: vi.fn(async () => ({
+        content: JSON.stringify(validInsight),
+        modelName: 'deepseek-v4-flash',
+      })),
+    },
+    getCircuitDetail: async () => ({ data: marinaBay }),
+    getCircuitHistory: async () => ({ data: { recentWinners: [] } }),
+    getCircuitCalendar: async () => ({ data: { season: 2026 } }),
+    ...options,
+  })
+
+  return { service, repository }
+}
+
+function restoreEnv(key, value) {
+  if (value == null) {
+    delete process.env[key]
+    return
+  }
+
+  process.env[key] = value
+}

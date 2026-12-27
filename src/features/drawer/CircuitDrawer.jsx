@@ -17,6 +17,20 @@ function formatLength(value) {
   return `${value.toFixed(3)} 公里`
 }
 
+function resolveAiGenerationErrorMessage(error) {
+  const message = error instanceof Error ? error.message : 'AI 分析生成失败'
+
+  if (message.includes('正忙') || message.includes('AI_BUSY')) {
+    return '本地模型正忙，请稍后再试'
+  }
+
+  if (message.includes('超时')) {
+    return '生成等待超时。后台可能仍在继续生成并写入缓存，稍后重新打开即可查看。'
+  }
+
+  return message
+}
+
 export function CircuitDrawer({
   circuit,
   open,
@@ -69,7 +83,7 @@ export function CircuitDrawer({
     setAiGenerationState({
       circuitId: circuit.circuitId,
       status: 'loading',
-      message: '正在请求 DeepSeek 生成中文赛道分析。',
+      message: '正在实时推演中文赛道分析，首次生成可能需要较长时间，完成后将自动缓存。',
     })
 
     try {
@@ -80,7 +94,7 @@ export function CircuitDrawer({
       setAiGenerationState({
         circuitId: circuit.circuitId,
         status: 'error',
-        message: error instanceof Error ? error.message : 'AI 分析生成失败',
+        message: resolveAiGenerationErrorMessage(error),
       })
     }
   }

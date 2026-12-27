@@ -1,5 +1,6 @@
 const DEFAULT_GET_TIMEOUT_MS = 8000
-const DEFAULT_POST_TIMEOUT_MS = 25000
+// POST 略大于后端默认 AI_TIMEOUT_MS（120000），让前端优先收到后端规范错误，而不是笼统网络超时。
+const DEFAULT_POST_TIMEOUT_MS = 125000
 const REQUEST_TIMEOUT_MESSAGE = '请求超时，请检查网络连接'
 
 export function resolveApiUrl(path, baseUrl = import.meta.env?.VITE_API_BASE_URL) {
