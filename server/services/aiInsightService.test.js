@@ -369,6 +369,28 @@ describe('AI insight generation control', () => {
     expect(repository.upsertInsight).not.toHaveBeenCalled()
   })
 
+  it('recomputes remaining timeout after circuit reads and skips model inference when the deadline has passed', async () => {
+    const client = {
+      createJsonCompletion: vi.fn(async () => ({
+        content: JSON.stringify(validInsight),
+        modelName: 'deepseek-v4-flash',
+      })),
+    }
+    const { service, repository } = createServiceWithClient(client, {
+      timeoutMs: 30,
+      getCircuitDetail: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 40))
+        return { data: marinaBay }
+      },
+    })
+
+    await expect(service.generateInsight('marina_bay')).rejects.toMatchObject(
+      new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试'),
+    )
+    expect(client.createJsonCompletion).not.toHaveBeenCalled()
+    expect(repository.upsertInsight).not.toHaveBeenCalled()
+  })
+
   it('returns AI_UNAVAILABLE and does not write cache when the local provider is down', async () => {
     process.env.AI_PROVIDER = 'openai-compatible'
     const { service, repository } = createServiceWithClient({

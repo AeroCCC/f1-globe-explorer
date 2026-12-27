@@ -161,7 +161,15 @@ AI_INSIGHT_TYPE=track_engineering_v2_local
 AI_TIMEOUT_MS=120000
 ```
 
-`v2` 缓存与 DeepSeek 的 `track_engineering_v1` 共存，互不覆盖。前端 POST 超时为 125 秒。若前面有 Nginx，只对 AI 生成接口放宽读超时，且必须大于后端超时：
+`v2` 缓存与 DeepSeek 的 `track_engineering_v1` 共存，互不覆盖。前端 POST 超时为 125 秒。
+
+默认超时规则：
+
+- `AI_PROVIDER=deepseek`（默认）且未设置 `AI_TIMEOUT_MS` 时，后端不对推理请求额外加超时，与现网 `main` 一致。
+- `AI_PROVIDER=openai-compatible` 且未设置 `AI_TIMEOUT_MS` 时，后端默认 `120000` ms。
+- 只要显式设置了 `AI_TIMEOUT_MS`，两种 Provider 都按该值覆盖默认超时。
+
+若前面有 Nginx，只对 AI 生成接口放宽读超时，且必须大于后端超时：
 
 ```nginx
 location ~ ^/api/circuits/[^/]+/ai-insight$ {

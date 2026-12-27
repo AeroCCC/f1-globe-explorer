@@ -161,6 +161,26 @@ describe('API CORS and OPTIONS preflight', () => {
     expect(res.body.error.code).toBe('METHOD_NOT_ALLOWED')
   })
 
+  it.each([
+    [503, 'AI_BUSY', '本地模型正忙，请稍后再试'],
+    [504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试'],
+    [503, 'AI_UNAVAILABLE', '本地模型服务不可用，请稍后重试'],
+  ])('passes through %s %s errors from handleApiRoute', async (statusCode, code, message) => {
+    const res = await callRoute({
+      allowedMethods: ['POST'],
+      method: 'POST',
+      handler: async () => {
+        throw new ApiError(statusCode, code, message)
+      },
+    })
+
+    expect(res.statusCode).toBe(statusCode)
+    expect(res.body).toEqual({
+      ok: false,
+      error: { code, message },
+    })
+  })
+
   it('includes CORS headers on successful 200 responses for a whitelisted origin', async () => {
     const res = await callRoute({ origin: ALLOWED_ORIGIN })
 

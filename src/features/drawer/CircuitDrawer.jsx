@@ -11,24 +11,11 @@ import { CircuitAiTab } from './CircuitAiTab'
 import { CircuitCalendarTab } from './CircuitCalendarTab'
 import { CircuitHistoryTab } from './CircuitHistoryTab'
 import { CircuitOverviewTab } from './CircuitOverviewTab'
+import { resolveAiGenerationErrorMessage } from './aiGenerationError'
 import { drawerTabs, getCircuitTabModel } from './circuitTabContent'
 
 function formatLength(value) {
   return `${value.toFixed(3)} 公里`
-}
-
-function resolveAiGenerationErrorMessage(error) {
-  const message = error instanceof Error ? error.message : 'AI 分析生成失败'
-
-  if (message.includes('正忙') || message.includes('AI_BUSY')) {
-    return '本地模型正忙，请稍后再试'
-  }
-
-  if (message.includes('超时')) {
-    return '生成等待超时。后台可能仍在继续生成并写入缓存，稍后重新打开即可查看。'
-  }
-
-  return message
 }
 
 export function CircuitDrawer({

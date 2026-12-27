@@ -17,7 +17,6 @@ const insightFields = [
 ]
 const dataConfidenceValues = ['高', '中', '低']
 const defaultInsightType = 'track_engineering_v1'
-const defaultAiTimeoutMs = 120000
 const defaultMaxConcurrentGenerations = 1
 const defaultMaxQueuedGenerations = 3
 
@@ -32,7 +31,9 @@ export function resetAiGenerationControl() {
 
   while (generationQueue.length > 0) {
     const waiter = generationQueue.shift()
-    clearTimeout(waiter.timer)
+    if (waiter.timer != null) {
+      clearTimeout(waiter.timer)
+    }
     waiter.reject(new ApiError(503, 'AI_BUSY', '本地模型正忙，请稍后再试'))
   }
 }
@@ -90,13 +91,17 @@ export function createAiInsightService({
       }
 
       // 第 1 层：同一 circuitId 的并发 POST 合并为同一个 Promise，避免重复推理。
+      const resolvedTimeoutMs = resolveTimeoutMs(timeoutMs)
+      // 进入生成流程即记录总截止时间，后续读库、排队和推理都消耗同一预算。
+      const deadline = resolvedTimeoutMs == null ? null : Date.now() + resolvedTimeoutMs
+
       return runSingleflight(circuitId, () =>
         generateInsightUncached({
           circuitId,
           insightType: resolvedInsightType,
           repository,
           completionClient,
-          timeoutMs: resolveTimeoutMs(timeoutMs),
+          deadline,
           maxConcurrentGenerations,
           maxQueuedGenerations,
           getDetail,
@@ -113,7 +118,7 @@ async function generateInsightUncached({
   insightType,
   repository,
   completionClient,
-  timeoutMs,
+  deadline,
   maxConcurrentGenerations,
   maxQueuedGenerations,
   getDetail,
@@ -135,17 +140,21 @@ async function generateInsightUncached({
     throw new ApiError(503, 'DEEPSEEK_NOT_CONFIGURED', 'DeepSeek API key 未配置')
   }
 
-  const startedAt = Date.now()
-  // 第 2 层：全局同时只跑 1 路推理；排队超时计入同一时限，避免无限挂起。
+  // 第 2 层：全局同时只跑 1 路推理；排队等待也消耗总截止时间，避免无限挂起。
   await acquireGenerationSlot({
-    timeoutMs,
+    timeoutMs: remainingTimeoutMs(deadline),
     maxConcurrentGenerations,
     maxQueuedGenerations,
   })
 
   try {
-    const remainingTimeoutMs = Math.max(1, timeoutMs - (Date.now() - startedAt))
     const [detail, history, calendar] = await Promise.all([getDetail(circuitId), getHistory(circuitId), getCalendar(circuitId)])
+    // 读库完成后按总截止时间重算剩余超时；若已无剩余时间则直接失败，不再发起模型推理。
+    const remainingAfterReadMs = remainingTimeoutMs(deadline)
+    if (remainingAfterReadMs != null && remainingAfterReadMs <= 0) {
+      throw new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试')
+    }
+
     const messages = buildAiInsightPrompt({
       circuit: detail.data,
       history: history.data,
@@ -156,8 +165,13 @@ async function generateInsightUncached({
 
     try {
       completion = await withTimeout(
-        Promise.resolve(completionClient.createJsonCompletion(messages, { timeoutMs: remainingTimeoutMs })),
-        remainingTimeoutMs,
+        Promise.resolve(
+          completionClient.createJsonCompletion(
+            messages,
+            remainingAfterReadMs == null ? {} : { timeoutMs: remainingAfterReadMs },
+          ),
+        ),
+        remainingAfterReadMs,
         new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试'),
       )
     } catch (error) {
@@ -202,6 +216,10 @@ function runSingleflight(circuitId, task) {
 }
 
 function acquireGenerationSlot({ timeoutMs, maxConcurrentGenerations, maxQueuedGenerations }) {
+  if (timeoutMs != null && timeoutMs <= 0) {
+    throw new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试')
+  }
+
   if (activeGenerationCount < maxConcurrentGenerations) {
     activeGenerationCount += 1
     return Promise.resolve()
@@ -218,13 +236,16 @@ function acquireGenerationSlot({ timeoutMs, maxConcurrentGenerations, maxQueuedG
         resolve()
       },
       reject,
-      timer: setTimeout(() => {
-        const index = generationQueue.indexOf(waiter)
-        if (index >= 0) {
-          generationQueue.splice(index, 1)
-        }
-        reject(new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试'))
-      }, timeoutMs),
+      timer:
+        timeoutMs == null
+          ? null
+          : setTimeout(() => {
+              const index = generationQueue.indexOf(waiter)
+              if (index >= 0) {
+                generationQueue.splice(index, 1)
+              }
+              reject(new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试'))
+            }, timeoutMs),
     }
 
     generationQueue.push(waiter)
@@ -239,11 +260,25 @@ function releaseGenerationSlot() {
     return
   }
 
-  clearTimeout(nextWaiter.timer)
+  if (nextWaiter.timer != null) {
+    clearTimeout(nextWaiter.timer)
+  }
   nextWaiter.resolve()
 }
 
+function remainingTimeoutMs(deadline) {
+  if (deadline == null) {
+    return null
+  }
+
+  return deadline - Date.now()
+}
+
 function withTimeout(promise, timeoutMs, timeoutError) {
+  if (timeoutMs == null) {
+    return promise
+  }
+
   let timer
 
   const timeoutPromise = new Promise((_, reject) => {
@@ -292,12 +327,8 @@ function resolveTimeoutMs(override) {
     return parsedOverride
   }
 
-  const parsedEnv = Number(process.env.AI_TIMEOUT_MS)
-  if (Number.isFinite(parsedEnv) && parsedEnv > 0) {
-    return parsedEnv
-  }
-
-  return defaultAiTimeoutMs
+  // 与 Provider 客户端共用同一套默认超时规则：DeepSeek 默认不限时，本地模型默认 120s。
+  return resolveAiProviderConfig().timeoutMs
 }
 
 function resolveGenerationSource() {

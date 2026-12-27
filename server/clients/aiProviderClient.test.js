@@ -3,6 +3,7 @@ import { ApiError } from '../http/apiResponse'
 import {
   createAiProviderClient,
   createConfiguredAiProviderClient,
+  normalizeAiProvider,
   resolveAiProviderConfig,
   resolveChatCompletionsUrl,
 } from './aiProviderClient'
@@ -48,8 +49,29 @@ describe('AI provider client', () => {
       baseUrl: 'https://api.deepseek.com',
       apiKey: 'deepseek-key',
       model: 'deepseek-v4-flash',
-      timeoutMs: 120000,
+      timeoutMs: null,
     })
+  })
+
+  it('keeps DeepSeek requests free of an extra abort timeout unless AI_TIMEOUT_MS is set', async () => {
+    delete process.env.AI_TIMEOUT_MS
+    const fetchImpl = createOkFetch()
+    const client = createAiProviderClient({
+      provider: 'deepseek',
+      apiKey: 'test-key',
+      fetchImpl,
+    })
+
+    await client.createJsonCompletion([{ role: 'user', content: 'json' }])
+
+    expect(fetchImpl.mock.calls[0][1].signal).toBeUndefined()
+  })
+
+  it('defaults openai-compatible requests to 120000 ms and honors AI_TIMEOUT_MS overrides', async () => {
+    delete process.env.AI_TIMEOUT_MS
+    expect(resolveAiProviderConfig({ AI_PROVIDER: 'openai-compatible' }).timeoutMs).toBe(120000)
+    expect(resolveAiProviderConfig({ AI_PROVIDER: 'deepseek', AI_TIMEOUT_MS: '45000' }).timeoutMs).toBe(45000)
+    expect(resolveAiProviderConfig({ AI_PROVIDER: 'openai-compatible', AI_TIMEOUT_MS: '90000' }).timeoutMs).toBe(90000)
   })
 
   it('sends thinking only when AI_PROVIDER is deepseek', async () => {
@@ -166,5 +188,17 @@ describe('AI provider client', () => {
 
     expect(client.provider).toBe('deepseek')
     expect(JSON.parse(fetchImpl.mock.calls[0][1].body).thinking).toEqual({ type: 'disabled' })
+  })
+
+  it('normalizes AI_PROVIDER casing and surrounding spaces', () => {
+    expect(normalizeAiProvider(' DeepSeek ')).toBe('deepseek')
+    expect(normalizeAiProvider('OPENAI-COMPATIBLE')).toBe('openai-compatible')
+    expect(resolveAiProviderConfig({ AI_PROVIDER: ' OpenAI-Compatible ' }).provider).toBe('openai-compatible')
+  })
+
+  it('throws a clear error for unknown AI_PROVIDER values', () => {
+    expect(() => normalizeAiProvider('ollama')).toThrow('AI_PROVIDER 仅支持 deepseek 或 openai-compatible')
+    expect(() => resolveAiProviderConfig({ AI_PROVIDER: 'llama' })).toThrow(ApiError)
+    expect(() => createAiProviderClient({ provider: 'unknown', apiKey: 'x' })).toThrow(ApiError)
   })
 })
