@@ -11,6 +11,7 @@ import { CircuitAiTab } from './CircuitAiTab'
 import { CircuitCalendarTab } from './CircuitCalendarTab'
 import { CircuitHistoryTab } from './CircuitHistoryTab'
 import { CircuitOverviewTab } from './CircuitOverviewTab'
+import { resolveAiGenerationErrorMessage } from './aiGenerationError'
 import { drawerTabs, getCircuitTabModel } from './circuitTabContent'
 
 function formatLength(value) {
@@ -69,7 +70,7 @@ export function CircuitDrawer({
     setAiGenerationState({
       circuitId: circuit.circuitId,
       status: 'loading',
-      message: '正在请求 DeepSeek 生成中文赛道分析。',
+      message: '正在实时推演中文赛道分析，首次生成可能需要较长时间，完成后将自动缓存。',
     })
 
     try {
@@ -80,7 +81,7 @@ export function CircuitDrawer({
       setAiGenerationState({
         circuitId: circuit.circuitId,
         status: 'error',
-        message: error instanceof Error ? error.message : 'AI 分析生成失败',
+        message: resolveAiGenerationErrorMessage(error),
       })
     }
   }

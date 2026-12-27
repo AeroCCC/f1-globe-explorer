@@ -1,4 +1,4 @@
-import { createConfiguredDeepSeekClient } from '../clients/deepseekClient.js'
+import { createConfiguredAiProviderClient, resolveAiProviderConfig } from '../clients/aiProviderClient.js'
 import { query } from '../db/client.js'
 import { ApiError } from '../http/apiResponse.js'
 import { createAiInsightRepository } from '../repositories/aiInsightRepository.js'
@@ -17,17 +17,46 @@ const insightFields = [
 ]
 const dataConfidenceValues = ['高', '中', '低']
 const defaultInsightType = 'track_engineering_v1'
+const defaultMaxConcurrentGenerations = 1
+const defaultMaxQueuedGenerations = 3
+
+// 单飞锁与全局并发队列必须放在模块级：API handler 每次请求都会新建 service 实例。
+const inflightGenerations = new Map()
+const generationQueue = []
+let activeGenerationCount = 0
+
+export function resetAiGenerationControl() {
+  inflightGenerations.clear()
+  activeGenerationCount = 0
+
+  while (generationQueue.length > 0) {
+    const waiter = generationQueue.shift()
+    if (waiter.timer != null) {
+      clearTimeout(waiter.timer)
+    }
+    waiter.reject(new ApiError(503, 'AI_BUSY', '本地模型正忙，请稍后再试'))
+  }
+}
 
 export function createAiInsightService({
   repository = createDefaultAiInsightRepository(),
-  deepseekClient = createDefaultDeepSeekClient(),
+  aiProviderClient,
+  deepseekClient,
+  insightType,
+  timeoutMs,
+  maxConcurrentGenerations = defaultMaxConcurrentGenerations,
+  maxQueuedGenerations = defaultMaxQueuedGenerations,
   getCircuitDetail: getDetail = getCircuitDetail,
   getCircuitHistory: getHistory = getCircuitHistory,
   getCircuitCalendar: getCalendar = getCircuitCalendar,
 } = {}) {
+  // 保留 deepseekClient 注入名，确保现有单测无需改调用方式。
+  const completionClient = aiProviderClient ?? deepseekClient ?? createDefaultAiProviderClient()
+
   return {
     async getInsight(circuitId) {
-      const cached = await repository.getInsight(circuitId, defaultInsightType)
+      const resolvedInsightType = resolveInsightType(insightType)
+      const cached = await repository.getInsight(circuitId, resolvedInsightType)
 
       if (cached) {
         return createInsightResult(circuitId, normalizeCachedAiInsight(cached.content), {
@@ -49,7 +78,8 @@ export function createAiInsightService({
     },
 
     async generateInsight(circuitId) {
-      const cached = await repository.getInsight(circuitId, defaultInsightType)
+      const resolvedInsightType = resolveInsightType(insightType)
+      const cached = await repository.getInsight(circuitId, resolvedInsightType)
 
       if (cached) {
         return createInsightResult(circuitId, normalizeCachedAiInsight(cached.content), {
@@ -60,33 +90,249 @@ export function createAiInsightService({
         })
       }
 
-      if (!deepseekClient) {
-        throw new ApiError(503, 'DEEPSEEK_NOT_CONFIGURED', 'DeepSeek API key 未配置')
-      }
+      // 第 1 层：同一 circuitId 的并发 POST 合并为同一个 Promise，避免重复推理。
+      const resolvedTimeoutMs = resolveTimeoutMs(timeoutMs)
+      // 进入生成流程即记录总截止时间，后续读库、排队和推理都消耗同一预算。
+      const deadline = resolvedTimeoutMs == null ? null : Date.now() + resolvedTimeoutMs
 
-      const [detail, history, calendar] = await Promise.all([getDetail(circuitId), getHistory(circuitId), getCalendar(circuitId)])
-      const messages = buildAiInsightPrompt({
-        circuit: detail.data,
-        history: history.data,
-        calendar: calendar.data,
-      })
-      const completion = await deepseekClient.createJsonCompletion(messages)
-      const insight = parseAndValidateAiInsight(completion.content)
-      const cachedRecord = await repository.upsertInsight({
-        circuitId,
-        insightType: defaultInsightType,
-        content: insight,
-        modelName: completion.modelName,
-      })
-
-      return createInsightResult(circuitId, insight, {
-        cached: false,
-        modelName: cachedRecord?.modelName ?? completion.modelName,
-        generatedAt: cachedRecord?.createdAt ?? new Date().toISOString(),
-        source: 'deepseek',
-      })
+      return runSingleflight(circuitId, () =>
+        generateInsightUncached({
+          circuitId,
+          insightType: resolvedInsightType,
+          repository,
+          completionClient,
+          deadline,
+          maxConcurrentGenerations,
+          maxQueuedGenerations,
+          getDetail,
+          getHistory,
+          getCalendar,
+        }),
+      )
     },
   }
+}
+
+async function generateInsightUncached({
+  circuitId,
+  insightType,
+  repository,
+  completionClient,
+  deadline,
+  maxConcurrentGenerations,
+  maxQueuedGenerations,
+  getDetail,
+  getHistory,
+  getCalendar,
+}) {
+  const cached = await repository.getInsight(circuitId, insightType)
+
+  if (cached) {
+    return createInsightResult(circuitId, normalizeCachedAiInsight(cached.content), {
+      cached: true,
+      modelName: cached.modelName,
+      generatedAt: cached.createdAt,
+      source: 'ai_insights',
+    })
+  }
+
+  if (!completionClient) {
+    throw new ApiError(503, 'DEEPSEEK_NOT_CONFIGURED', 'DeepSeek API key 未配置')
+  }
+
+  // 第 2 层：全局同时只跑 1 路推理；排队等待也消耗总截止时间，避免无限挂起。
+  await acquireGenerationSlot({
+    timeoutMs: remainingTimeoutMs(deadline),
+    maxConcurrentGenerations,
+    maxQueuedGenerations,
+  })
+
+  try {
+    const [detail, history, calendar] = await Promise.all([getDetail(circuitId), getHistory(circuitId), getCalendar(circuitId)])
+    // 读库完成后按总截止时间重算剩余超时；若已无剩余时间则直接失败，不再发起模型推理。
+    const remainingAfterReadMs = remainingTimeoutMs(deadline)
+    if (remainingAfterReadMs != null && remainingAfterReadMs <= 0) {
+      throw new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试')
+    }
+
+    const messages = buildAiInsightPrompt({
+      circuit: detail.data,
+      history: history.data,
+      calendar: calendar.data,
+    })
+
+    let completion
+
+    try {
+      completion = await withTimeout(
+        Promise.resolve(
+          completionClient.createJsonCompletion(
+            messages,
+            remainingAfterReadMs == null ? {} : { timeoutMs: remainingAfterReadMs },
+          ),
+        ),
+        remainingAfterReadMs,
+        new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试'),
+      )
+    } catch (error) {
+      // 超时或本地服务不可用时只抛错，绝不写入缓存。
+      throw mapGenerationError(error)
+    }
+
+    const insight = parseAndValidateAiInsight(completion.content)
+    const cachedRecord = await repository.upsertInsight({
+      circuitId,
+      insightType,
+      content: insight,
+      modelName: completion.modelName,
+    })
+
+    return createInsightResult(circuitId, insight, {
+      cached: false,
+      modelName: cachedRecord?.modelName ?? completion.modelName,
+      generatedAt: cachedRecord?.createdAt ?? new Date().toISOString(),
+      source: resolveGenerationSource(),
+    })
+  } finally {
+    releaseGenerationSlot()
+  }
+}
+
+function runSingleflight(circuitId, task) {
+  const existing = inflightGenerations.get(circuitId)
+  if (existing) {
+    return existing
+  }
+
+  const pending = Promise.resolve()
+    .then(task)
+    .finally(() => {
+      // 无论成功或失败都必须释放单飞锁，否则后续请求会一直挂起。
+      inflightGenerations.delete(circuitId)
+    })
+
+  inflightGenerations.set(circuitId, pending)
+  return pending
+}
+
+function acquireGenerationSlot({ timeoutMs, maxConcurrentGenerations, maxQueuedGenerations }) {
+  if (timeoutMs != null && timeoutMs <= 0) {
+    throw new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试')
+  }
+
+  if (activeGenerationCount < maxConcurrentGenerations) {
+    activeGenerationCount += 1
+    return Promise.resolve()
+  }
+
+  if (generationQueue.length >= maxQueuedGenerations) {
+    throw new ApiError(503, 'AI_BUSY', '本地模型正忙，请稍后再试')
+  }
+
+  return new Promise((resolve, reject) => {
+    const waiter = {
+      resolve: () => {
+        activeGenerationCount += 1
+        resolve()
+      },
+      reject,
+      timer:
+        timeoutMs == null
+          ? null
+          : setTimeout(() => {
+              const index = generationQueue.indexOf(waiter)
+              if (index >= 0) {
+                generationQueue.splice(index, 1)
+              }
+              reject(new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试'))
+            }, timeoutMs),
+    }
+
+    generationQueue.push(waiter)
+  })
+}
+
+function releaseGenerationSlot() {
+  activeGenerationCount = Math.max(0, activeGenerationCount - 1)
+  const nextWaiter = generationQueue.shift()
+
+  if (!nextWaiter) {
+    return
+  }
+
+  if (nextWaiter.timer != null) {
+    clearTimeout(nextWaiter.timer)
+  }
+  nextWaiter.resolve()
+}
+
+function remainingTimeoutMs(deadline) {
+  if (deadline == null) {
+    return null
+  }
+
+  return deadline - Date.now()
+}
+
+function withTimeout(promise, timeoutMs, timeoutError) {
+  if (timeoutMs == null) {
+    return promise
+  }
+
+  let timer
+
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(timeoutError)
+    }, timeoutMs)
+  })
+
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    clearTimeout(timer)
+  })
+}
+
+function mapGenerationError(error) {
+  if (error instanceof ApiError) {
+    return error
+  }
+
+  if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+    return new ApiError(504, 'AI_TIMEOUT', 'AI 推理超时，请稍后重试')
+  }
+
+  if (resolveAiProviderConfig().provider === 'openai-compatible') {
+    return new ApiError(503, 'AI_UNAVAILABLE', '本地模型服务不可用，请稍后重试')
+  }
+
+  return error
+}
+
+function resolveInsightType(override) {
+  if (typeof override === 'string' && override.trim()) {
+    return override.trim()
+  }
+
+  const fromEnv = process.env.AI_INSIGHT_TYPE
+  if (typeof fromEnv === 'string' && fromEnv.trim()) {
+    return fromEnv.trim()
+  }
+
+  return defaultInsightType
+}
+
+function resolveTimeoutMs(override) {
+  const parsedOverride = Number(override)
+  if (Number.isFinite(parsedOverride) && parsedOverride > 0) {
+    return parsedOverride
+  }
+
+  // 与 Provider 客户端共用同一套默认超时规则：DeepSeek 默认不限时，本地模型默认 120s。
+  return resolveAiProviderConfig().timeoutMs
+}
+
+function resolveGenerationSource() {
+  return resolveAiProviderConfig().provider === 'openai-compatible' ? 'local-ai' : 'deepseek'
 }
 
 function createDefaultAiInsightRepository() {
@@ -95,7 +341,7 @@ function createDefaultAiInsightRepository() {
       getInsight: async () => null,
       upsertInsight: async (record) => ({
         ...record,
-        insightType: record.insightType ?? defaultInsightType,
+        insightType: record.insightType ?? resolveInsightType(),
         createdAt: new Date().toISOString(),
       }),
     }
@@ -104,12 +350,12 @@ function createDefaultAiInsightRepository() {
   return createAiInsightRepository(query)
 }
 
-function createDefaultDeepSeekClient() {
+function createDefaultAiProviderClient() {
   if (process.env.NODE_ENV === 'test') {
     return null
   }
 
-  return createConfiguredDeepSeekClient()
+  return createConfiguredAiProviderClient()
 }
 
 export function buildAiInsightPrompt({ circuit, history, calendar }) {

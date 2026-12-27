@@ -1,5 +1,6 @@
 const DEFAULT_GET_TIMEOUT_MS = 8000
-const DEFAULT_POST_TIMEOUT_MS = 25000
+// POST 略大于后端默认 AI_TIMEOUT_MS（120000），让前端优先收到后端规范错误，而不是笼统网络超时。
+const DEFAULT_POST_TIMEOUT_MS = 125000
 const REQUEST_TIMEOUT_MESSAGE = '请求超时，请检查网络连接'
 
 export function resolveApiUrl(path, baseUrl = import.meta.env?.VITE_API_BASE_URL) {
@@ -59,13 +60,23 @@ async function requestApi(path, { fetchImpl, method = 'GET', timeoutMs, baseUrl 
     let body
 
     try {
-      body = await response.json()
-    } catch {
-      throw new Error('AI API 服务不可用，请使用 Vercel Dev 或部署环境')
+      // 超时控制覆盖到响应体解析，避免 headers 已返回但 json() 一直挂起。
+      body = await readResponseJson(response, controller.signal)
+    } catch (error) {
+      if (controller.signal.aborted || error?.name === 'AbortError') {
+        throw error
+      }
+
+      throw new Error('AI API 服务不可用，请使用 Vercel Dev 或部署环境', { cause: error })
     }
 
     if (!response.ok || body.ok === false) {
-      throw new Error(body.error?.message ?? 'AI 分析生成失败')
+      const apiError = new Error(body.error?.message ?? 'AI 分析生成失败')
+      // 把后端 error.code 透传到前端 Error，供抽屉按错误码展示提示。
+      if (body?.error?.code) {
+        apiError.code = body.error.code
+      }
+      throw apiError
     }
 
     return {
@@ -81,4 +92,34 @@ async function requestApi(path, { fetchImpl, method = 'GET', timeoutMs, baseUrl 
   } finally {
     clearTimeout(timeoutId)
   }
+}
+
+async function readResponseJson(response, signal) {
+  if (signal.aborted) {
+    const error = new Error('Aborted')
+    error.name = 'AbortError'
+    throw error
+  }
+
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      const error = new Error('Aborted')
+      error.name = 'AbortError'
+      reject(error)
+    }
+
+    signal.addEventListener('abort', onAbort, { once: true })
+    Promise.resolve()
+      .then(() => response.json())
+      .then(
+        (body) => {
+          signal.removeEventListener('abort', onAbort)
+          resolve(body)
+        },
+        (error) => {
+          signal.removeEventListener('abort', onAbort)
+          reject(error)
+        },
+      )
+  })
 }

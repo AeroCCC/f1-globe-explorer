@@ -86,6 +86,21 @@ describe('AI insight browser client', () => {
     await expect(generateAiInsight('marina_bay', { fetchImpl })).rejects.toThrow('DeepSeek API key 未配置')
   })
 
+  it('copies the backend error code onto the thrown Error', async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: false,
+      json: async () => ({
+        ok: false,
+        error: { code: 'AI_BUSY', message: '本地模型正忙，请稍后再试' },
+      }),
+    }))
+
+    await expect(generateAiInsight('marina_bay', { fetchImpl })).rejects.toMatchObject({
+      message: '本地模型正忙，请稍后再试',
+      code: 'AI_BUSY',
+    })
+  })
+
   it('throws a clear message when the API route is unavailable in plain Vite dev', async () => {
     const fetchImpl = vi.fn(async () => ({
       ok: false,
@@ -162,7 +177,7 @@ describe('API request timeout', () => {
     await vi.advanceTimersByTimeAsync(8000)
     expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(false)
 
-    await vi.advanceTimersByTimeAsync(17000)
+    await vi.advanceTimersByTimeAsync(117000)
     await expectation
     expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(true)
   })
@@ -197,5 +212,28 @@ describe('API request timeout', () => {
     await vi.advanceTimersByTimeAsync(25)
     await expectation
     expect(clearTimeoutSpy.mock.calls.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('aborts while the response body is still being parsed', async () => {
+    vi.useFakeTimers()
+    const fetchImpl = vi.fn(async (_url, { signal }) => ({
+      ok: true,
+      json: () =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            const error = new Error('Aborted')
+            error.name = 'AbortError'
+            reject(error)
+          })
+        }),
+    }))
+
+    const pending = generateAiInsight('marina_bay', { fetchImpl, timeoutMs: 40 })
+    const expectation = expect(pending).rejects.toThrow('请求超时，请检查网络连接')
+    pending.catch(() => {})
+
+    await vi.advanceTimersByTimeAsync(40)
+    await expectation
+    expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(true)
   })
 })
