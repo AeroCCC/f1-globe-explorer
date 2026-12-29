@@ -1,4 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
 import { describe, expect, it } from 'vitest'
 
 // 读取仓库根目录相对路径，供 A3 签名、CI 与文档做静态校验。
@@ -93,6 +97,8 @@ describe('Android A3 release signing, Linux CI, and packaging guide', () => {
 
     // 请求 Release 打包任务时缺密钥必须立刻失败，禁止静默回退 Debug 签名。
     expect(appGradle).toContain('GradleException')
+    expect(appGradle).toContain('gradle.taskGraph.whenReady')
+    expect(appGradle).toMatch(/packageRelease|packageReleaseBundle|signReleaseBundle/)
     expect(appGradle).toMatch(/assembleRelease|bundleRelease|Release/)
     expect(appGradle).toMatch(/禁止.*Debug 签名|绝不.*Debug 签名|不得回退.*[Dd]ebug/)
     expect(appGradle).not.toMatch(/signingConfig\s+signingConfigs\.debug/)
@@ -108,6 +114,9 @@ describe('Android A3 release signing, Linux CI, and packaging guide', () => {
     // versionCode 必须是正整数，非法值直接抛错。
     expect(appGradle).toMatch(/versionCode 必须为正整数|正整数/)
     expect(appGradle).toMatch(/\^\[1-9\]\[0-9\]\*\$|Integer\.parseInt|toInteger/)
+    // 显式空串 -PversionCode= 不得静默回落默认值 1。
+    expect(appGradle).toMatch(/hasProperty\(['"]versionCode['"]\)/)
+    expect(appGradle).toMatch(/versionCode 不能为空|不能为空/)
     expect(appGradle).toMatch(/targetSdkVersion\s+rootProject\.ext\.targetSdkVersion/)
   })
 
@@ -195,7 +204,13 @@ describe('Android A3 release signing, Linux CI, and packaging guide', () => {
     expect(releaseJob).toMatch(/https:\/\//)
     expect(releaseJob).toMatch(/SHA-256|sha256sum/)
     expect(releaseJob).toContain('GITHUB_STEP_SUMMARY')
-    expect(releaseJob).toMatch(/retention-days:\s*14/)
+    // 公开仓库 Artifact 可被登录用户下载，Release 产物只保留 1 天。
+    expect(releaseJob).toMatch(/retention-days:\s*1/)
+    expect(releaseJob).toContain('umask 077')
+    expect(releaseJob).toMatch(/version_name[\s\S]*换行|reject_multiline/)
+    expect(releaseJob).toMatch(/version_code[\s\S]*换行|reject_multiline/)
+    expect(releaseJob).toContain('android-v')
+    expect(releaseJob).toMatch(/versionName 不一致|tag 与当前 versionName/)
   })
 
   it('documents Windows packaging, keystore generation, GitHub secrets, and closed beta checks', () => {
@@ -215,6 +230,13 @@ describe('Android A3 release signing, Linux CI, and packaging guide', () => {
     expect(androidGuide).toContain('keystore.properties')
     expect(androidGuide).toMatch(/严禁入库|不得入库|禁止入库/)
     expect(androidGuide).toContain('adb install -r')
+    expect(androidGuide).toContain('cd ..')
+    expect(androidGuide).toContain('C:\\keys\\gp-globe-release.keystore')
+    expect(androidGuide).toMatch(/PKCS12[\s\S]*一致|密钥密码必须与仓库密码一致/)
+    expect(androidGuide).toMatch(/Required reviewers/)
+    expect(androidGuide).toMatch(/Deployment branches and tags/)
+    expect(androidGuide).toMatch(/android-v\*/)
+    expect(androidGuide).toMatch(/登录 GitHub 的用户下载|已登录 GitHub/)
     expect(androidGuide).toMatch(/Wi-Fi|移动数据/)
     expect(androidGuide).toContain('125')
     expect(androidGuide).toMatch(/弱网|断网/)
@@ -222,5 +244,113 @@ describe('Android A3 release signing, Linux CI, and packaging guide', () => {
     expect(androidGuide).toMatch(/帧率|冷启动|包体积/)
     expect(androidGuide).toMatch(/国产 ROM|外部安装/)
     expect(androidGuide).toMatch(/未备案|不公开扩散/)
+  })
+
+  it('runs the APK permission script against a mock aapt2 and rejects sdk-23 sensitive permissions', () => {
+    const workDir = mkdtempSync(join(tmpdir(), 'android-apk-assert-'))
+    const apkPath = join(workDir, 'app-debug.apk')
+    const fakeAapt2 = join(workDir, 'aapt2')
+    writeFileSync(apkPath, 'fake-apk')
+
+    const writeFakeAapt2 = (permissionsDump) => {
+      writeFileSync(
+        fakeAapt2,
+        `#!/usr/bin/env bash
+set -euo pipefail
+if [ "$1" = "dump" ] && [ "$2" = "badging" ]; then
+  echo "package: name='com.aeroccc.gpglobe' versionCode='1' versionName='1.0.0'"
+  echo "targetSdkVersion:'37'"
+  exit 0
+fi
+if [ "$1" = "dump" ] && [ "$2" = "permissions" ]; then
+  cat <<'EOF'
+${permissionsDump}
+EOF
+  exit 0
+fi
+exit 1
+`,
+      )
+      chmodSync(fakeAapt2, 0o755)
+    }
+
+    writeFakeAapt2(`package: com.aeroccc.gpglobe
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.VIBRATE'
+uses-permission: name='com.aeroccc.gpglobe.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'`)
+
+    const allowed = spawnSync('bash', ['.github/scripts/assert-android-apk.sh', apkPath], {
+      cwd: new URL('.', import.meta.url),
+      encoding: 'utf8',
+      env: { ...process.env, AAPT2: fakeAapt2 },
+    })
+    // 仅白名单权限时脚本必须通过。
+    expect(allowed.status).toBe(0)
+    expect(allowed.stdout).toContain('权限白名单校验通过')
+
+    writeFakeAapt2(`package: com.aeroccc.gpglobe
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.VIBRATE'
+uses-permission-sdk-23: name='android.permission.ACCESS_FINE_LOCATION'`)
+
+    const blocked = spawnSync('bash', ['.github/scripts/assert-android-apk.sh', apkPath], {
+      cwd: new URL('.', import.meta.url),
+      encoding: 'utf8',
+      env: { ...process.env, AAPT2: fakeAapt2 },
+    })
+    // uses-permission-sdk-23 中的定位权限必须被同一白名单拦截。
+    expect(blocked.status).not.toBe(0)
+    expect(`${blocked.stdout}\n${blocked.stderr}`).toMatch(/ACCESS_FINE_LOCATION|未授权权限|白名单/)
+  })
+
+  it('runs the HTTPS API script and does not pass on a same-origin share URL alone', () => {
+    const workDir = mkdtempSync(join(tmpdir(), 'android-https-assert-'))
+    const assetsDir = join(workDir, 'assets', 'public', 'assets')
+    mkdirSync(assetsDir, { recursive: true })
+
+    const packApk = (name, contents) => {
+      writeFileSync(join(assetsDir, 'index.js'), contents)
+      const apkPath = join(workDir, name)
+      const packed = spawnSync('zip', ['-qr', apkPath, 'assets'], {
+        cwd: workDir,
+        encoding: 'utf8',
+      })
+      expect(packed.status).toBe(0)
+      return apkPath
+    }
+
+    const runHttpsAssert = (apkPath) => spawnSync('bash', ['.github/scripts/assert-android-https-api.sh', apkPath], {
+      cwd: new URL('.', import.meta.url),
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        VITE_API_BASE_URL: 'https://f1-globe-zeta.vercel.app',
+        VITE_SHARE_SITE_URL: 'https://f1-globe-zeta.vercel.app',
+      },
+    })
+
+    const allowedApk = packApk(
+      'allowed.apk',
+      'const api="https://f1-globe-zeta.vercel.app"; fetch(api + "/api/circuits");\n',
+    )
+    const allowed = runHttpsAssert(allowedApk)
+    expect(allowed.status).toBe(0)
+
+    const shareOnlyApk = packApk(
+      'share-only.apk',
+      'const share="https://f1-globe-zeta.vercel.app/privacy";\n',
+    )
+    const shareOnly = runHttpsAssert(shareOnlyApk)
+    // 仅有同域分享地址、没有 /api/circuits 时不得放行。
+    expect(shareOnly.status).not.toBe(0)
+
+    const httpApk = packApk(
+      'http.apk',
+      'const api="http://f1-globe-zeta.vercel.app"; fetch("/api/circuits");\n',
+    )
+    const httpResult = runHttpsAssert(httpApk)
+    expect(httpResult.status).not.toBe(0)
   })
 })

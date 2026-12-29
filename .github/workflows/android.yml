@@ -153,6 +153,8 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          # 先收紧 umask，再写入临时 keystore，避免同机其他用户读到签名材料。
+          umask 077
           # 只把解码后的二进制写到 runner 临时路径，不回显 Base64。
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           chmod 600 "$KEYSTORE_PATH"
@@ -176,11 +178,48 @@ jobs:
           INPUT_VERSION_NAME: ${{ github.event.inputs.version_name }}
           INPUT_VERSION_CODE: ${{ github.event.inputs.version_code }}
         run: |
+          # 写入 GITHUB_ENV 前拒绝换行，防止 version_name / version_code 注入额外环境变量。
+          reject_multiline() {
+            local label="$1"
+            local value="$2"
+            case "$value" in
+              *$'\n'*|*$'\r'*)
+                echo "$label 不能包含换行符。"
+                exit 1
+                ;;
+            esac
+          }
+          reject_multiline "version_name" "${INPUT_VERSION_NAME}"
+          reject_multiline "version_code" "${INPUT_VERSION_CODE}"
           if [ -n "${INPUT_VERSION_NAME}" ]; then
             echo "ANDROID_VERSION_NAME=${INPUT_VERSION_NAME}" >> "$GITHUB_ENV"
           fi
           if [ -n "${INPUT_VERSION_CODE}" ]; then
             echo "ANDROID_VERSION_CODE=${INPUT_VERSION_CODE}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Validate android-v tag matches versionName
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        run: |
+          # tag 去掉 android-v 前缀后必须等于本次实际生效的 versionName，避免打出默认 1.0.0。
+          TAG_VERSION="${GITHUB_REF_NAME#android-v}"
+          EFFECTIVE_VERSION_NAME="${ANDROID_VERSION_NAME:-}"
+          if [ -z "$EFFECTIVE_VERSION_NAME" ]; then
+            # 未注入环境变量时，读取 Gradle 中 versionName 的默认字面量。
+            EFFECTIVE_VERSION_NAME="$(
+              sed -n "/resolvedVersionName = firstNonBlank/,/])/p" android/app/build.gradle \
+                | sed -n "s/.*'\([^']*\)'.*/\1/p" \
+                | tail -n 1
+            )"
+          fi
+          if [ -z "$EFFECTIVE_VERSION_NAME" ]; then
+            EFFECTIVE_VERSION_NAME="1.0.0"
+          fi
+          echo "Tag version: $TAG_VERSION"
+          echo "Effective versionName: $EFFECTIVE_VERSION_NAME"
+          if [ "$TAG_VERSION" != "$EFFECTIVE_VERSION_NAME" ]; then
+            echo "android-v* tag 与当前 versionName 不一致，已终止 Release 构建。"
+            exit 1
           fi
 
       - name: Install npm dependencies
@@ -252,7 +291,7 @@ jobs:
           path: |
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/bundle/release/*.aab
-          retention-days: 14
+          retention-days: 1
           if-no-files-found: error
 
       - name: Remove temporary Release keystore

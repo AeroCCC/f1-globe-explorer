@@ -35,13 +35,14 @@ npm run cap:sync:android
 
 ## 2. 生成 PKCS12 Release Keystore
 
-正式 Release Keystore 必须由你本人在 Windows 本地生成，不要把 `.keystore` / `.jks` / 密码发给他人，也不要提交到 Git。
+正式 Release Keystore 必须由你本人在 Windows 本地生成，不要把 `.keystore` / `.jks` / 密码发给他人，也不要提交到 Git。请把文件放到仓库之外，例如 `C:\keys\`。
 
 在 PowerShell 中执行（按提示输入仓库密码、密钥密码与证书信息）：
 
 ```powershell
+New-Item -ItemType Directory -Force -Path C:\keys | Out-Null
 keytool -genkeypair -v `
-  -keystore gp-globe-release.keystore `
+  -keystore C:\keys\gp-globe-release.keystore `
   -alias gpglobe `
   -keyalg RSA `
   -keysize 3072 `
@@ -49,12 +50,12 @@ keytool -genkeypair -v `
   -storetype PKCS12
 ```
 
-生成后立刻做离线加密备份：将 keystore 与密码分别存入加密 U 盘或密码管理器，至少保留两份异地副本。丢失 Release Keystore 后，已安装用户将无法覆盖升级。
+PKCS12 格式下，密钥密码必须与仓库密码一致。生成后立刻做离线加密备份：将 keystore 与密码分别存入加密 U 盘或密码管理器，至少保留两份异地副本。丢失 Release Keystore 后，已安装用户将无法覆盖升级。
 
 查看证书 SHA-256 / MD5 指纹：
 
 ```powershell
-keytool -list -v -keystore gp-globe-release.keystore -alias gpglobe
+keytool -list -v -keystore C:\keys\gp-globe-release.keystore -alias gpglobe
 ```
 
 请记录输出中的 `SHA256:` 与 `MD5:`（或 `SHA1:`）指纹，后续应用市场、厂商推送或完整性核对会用到。不要把 keystore 文件本身发到聊天或工单。
@@ -63,22 +64,23 @@ keytool -list -v -keystore gp-globe-release.keystore -alias gpglobe
 
 受保护的 Release 构建只在手动触发 `workflow_dispatch` 或推送 `android-v*` tag 时运行，并绑定 GitHub Environment `android-release`。Pull Request 与 fork PR 不会进入该 Job，也读不到签名 Secrets。
 
-建议步骤：
+**首次运行 Release Job 前必须完成以下配置：**
 
 1. 打开仓库 **Settings → Environments → New environment**，名称填写 `android-release`。
-2. 按需启用保护规则，例如 Required reviewers，避免未经确认的 Release 构建。
-3. 在该 Environment 中新增 4 个 Secrets（不要配到仓库级明文变量里）：
+2. **必配 Required reviewers**：至少指定一名审查人，避免未经确认的 Release 构建。
+3. **必配 Deployment branches and tags**：仅允许 `main` 与 `android-v*`，禁止其他分支读取签名 Secrets。
+4. 在该 Environment 中新增 4 个 Secrets（不要配到仓库级明文变量里）：
    - `ANDROID_KEYSTORE_BASE64`
    - `ANDROID_KEYSTORE_PASSWORD`
    - `ANDROID_KEY_ALIAS`
    - `ANDROID_KEY_PASSWORD`
-4. 用 PowerShell 把本地 keystore 转成单行 Base64，再粘贴到 `ANDROID_KEYSTORE_BASE64`：
+5. 用 PowerShell 把本地 keystore 转成单行 Base64，再粘贴到 `ANDROID_KEYSTORE_BASE64`：
 
 ```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\gp-globe-release.keystore"))
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\keys\gp-globe-release.keystore"))
 ```
 
-5. 可选：在仓库或该 Environment 中配置 Variables：
+6. 可选：在仓库或该 Environment 中配置 Variables：
    - `VITE_API_BASE_URL`
    - `VITE_SHARE_SITE_URL`
 
@@ -89,7 +91,11 @@ CI 只会在 Variable **非空** 时导出到环境变量。若留空，构建�
 - `build_aab` 默认 `false`，只打 APK；设为 `true` 时额外执行 `bundleRelease`
 - 可选填写 `version_name` / `version_code`；`version_code` 必须是正整数
 
+推送 `android-v*` tag 触发 Release 前，必须先提交递增后的 `versionName` 与 `versionCode`。默认值分别是 `1.0.0` 与 `1`；可通过修改 `android/app/build.gradle` 默认值，或在构建时注入 `-PversionName` / `-PversionCode`、`ANDROID_VERSION_NAME` / `ANDROID_VERSION_CODE`。tag 去掉 `android-v` 前缀后必须与本次生效的 `versionName` 一致，例如 tag `android-v1.0.1` 不能打出默认 `1.0.0`。
+
 工作流会把 Base64 解码到 runner 临时路径，构建结束后无论成败都会删除临时 keystore。日志中不会打印密钥、密码或 Base64 内容。
+
+**公开仓库风险：** GitHub Actions Artifact 可被已登录 GitHub 的用户下载。Release Artifact 仅保留 1 天；下载后应立即删除该 Artifact。未备案内测阶段优先使用本地签发包，不要依赖公开仓库里的 CI 产物做分发。
 
 ## 4. 本地 `keystore.properties` 与 Debug / Release 打包
 
@@ -98,13 +104,13 @@ CI 只会在 Variable **非空** 时导出到环境变量。若留空，构建�
 1. 设置环境变量：`ANDROID_KEYSTORE_PATH`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`
 2. 或创建本地文件 `android/keystore.properties`（该文件与 `*.keystore` / `*.jks` / `local.properties` 一样 **严禁入库**）
 
-`android/keystore.properties` 示例（请换成你自己的路径与密码，不要提交）：
+`android/keystore.properties` 示例（请换成你自己的路径与密码，不要提交）。Windows 路径必须写成 `/` 或 `\\`，例如 `C:/keys/gp-globe-release.keystore`。PKCS12 格式下 `keyPassword` 必须与 `storePassword` 一致：
 
 ```properties
-storeFile=../gp-globe-release.keystore
+storeFile=C:/keys/gp-globe-release.keystore
 storePassword=你的仓库密码
 keyAlias=gpglobe
-keyPassword=你的密钥密码
+keyPassword=你的仓库密码
 ```
 
 本地 Debug 打包（不需要 Release 密钥）：
@@ -113,6 +119,7 @@ keyPassword=你的密钥密码
 npm run cap:sync:android
 cd android
 .\gradlew.bat assembleDebug
+cd ..
 ```
 
 产物一般位于 `android\app\build\outputs\apk\debug\app-debug.apk`。
@@ -125,6 +132,7 @@ cd android
 .\gradlew.bat assembleRelease
 # 如需 AAB：
 .\gradlew.bat bundleRelease
+cd ..
 ```
 
 可用环境变量或 Gradle 属性覆盖版本号，例如：
@@ -132,10 +140,12 @@ cd android
 ```powershell
 $env:ANDROID_VERSION_NAME="1.0.1"
 $env:ANDROID_VERSION_CODE="2"
+cd android
 .\gradlew.bat assembleRelease -PversionName=1.0.1 -PversionCode=2
+cd ..
 ```
 
-USB 覆盖安装（保留应用数据，适合内测升级）：
+USB 覆盖安装（保留应用数据，适合内测升级）。以下命令在仓库根目录执行：
 
 ```powershell
 adb install -r android\app\build\outputs\apk\debug\app-debug.apk

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 用 aapt2 校验 APK 包名、targetSdkVersion=37，以及合并后的最小权限白名单。
-# 发现定位、相机、录音、通讯录、外部存储等未知权限时立即失败。
+# 同时检查 uses-permission 与 uses-permission-sdk-23；发现定位、相机、录音等未知权限时立即失败。
 set -euo pipefail
 
 APK_PATH="${1:-}"
@@ -9,9 +9,13 @@ if [ -z "$APK_PATH" ] || [ ! -f "$APK_PATH" ]; then
   exit 1
 fi
 
-SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-BUILD_TOOLS_DIR="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-AAPT2="$BUILD_TOOLS_DIR/aapt2"
+# 允许单测注入模拟 aapt2；未注入时从 Android SDK build-tools 查找。
+AAPT2="${AAPT2:-}"
+if [ -z "$AAPT2" ]; then
+  SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+  BUILD_TOOLS_DIR="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+  AAPT2="$BUILD_TOOLS_DIR/aapt2"
+fi
 if [ ! -x "$AAPT2" ]; then
   echo "找不到 aapt2：$AAPT2"
   exit 1
@@ -45,14 +49,15 @@ com.aeroccc.gpglobe.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
 EOF
 )"
 
+# 同时提取普通 uses-permission 与 maxSdk 场景下的 uses-permission-sdk-23。
 mapfile -t FOUND_PERMISSIONS < <(
   printf '%s\n' "$PERMISSIONS_DUMP" \
-    | sed -n "s/.*uses-permission: name='\([^']*\)'.*/\1/p" \
+    | sed -nE "s/.*uses-permission(-sdk-23)?: name='([^']+)'.*/\2/p" \
     | sort -u
 )
 
 if [ "${#FOUND_PERMISSIONS[@]}" -eq 0 ]; then
-  echo "未能从 aapt2 dump permissions 解析到任何 uses-permission。"
+  echo "未能从 aapt2 dump permissions 解析到任何 uses-permission 或 uses-permission-sdk-23。"
   exit 1
 fi
 

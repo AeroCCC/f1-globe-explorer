@@ -21,6 +21,18 @@ def firstNonBlank = { List candidates ->
     return null
 }
 
+// 显式传入空串时直接失败，禁止静默回落到默认 versionCode=1。
+if (hasProperty('versionCode')) {
+    def explicitVersionCode = findProperty('versionCode')
+    if (explicitVersionCode == null || explicitVersionCode.toString().trim() == '') {
+        throw new GradleException('显式传入的 versionCode 不能为空，请提供正整数，例如 -PversionCode=2')
+    }
+}
+def envVersionCode = System.getenv('ANDROID_VERSION_CODE')
+if (envVersionCode != null && envVersionCode.trim() == '') {
+    throw new GradleException('环境变量 ANDROID_VERSION_CODE 已设置但为空，请提供正整数或取消该变量')
+}
+
 // versionName 默认 1.0.0；Gradle -PversionName 优先于环境变量 ANDROID_VERSION_NAME。
 def resolvedVersionName = firstNonBlank([
     findProperty('versionName'),
@@ -96,24 +108,31 @@ def releaseSigningReady = releaseStorePath != null
     && releaseKeystoreFile != null
     && releaseKeystoreFile.exists()
 
-// 仅当请求会产出 APK/AAB 的 Release 打包任务时强制校验签名；assembleDebug 不受影响。
-def isReleasePackagingTask = { String rawName ->
-    def simpleName = rawName.contains(':') ? rawName.substring(rawName.lastIndexOf(':') + 1) : rawName
-    def normalized = simpleName.toLowerCase()
-    if (!normalized.contains('release')) {
+// 根据真实任务图判断是否会产出或签名 Release 包，避免 assemble / build / bundle 绕过 startParameter 检查。
+// 覆盖 :app:packageRelease、:app:packageReleaseBundle、:app:signReleaseBundle 以及 assembleRelease / bundleRelease / installRelease。
+def isReleasePackagingGraphTask = { task ->
+    def taskName = task.name.toLowerCase()
+    def isReleaseNamed = taskName.contains('release')
+    if (!isReleaseNamed) {
         return false
     }
-    return normalized.contains('assemble') || normalized.contains('bundle') || normalized.contains('package')
-}
-def releasePackagingRequested = gradle.startParameter.taskNames.any { taskName ->
-    isReleasePackagingTask(taskName.toString())
+    return taskName.startsWith('package')
+        || taskName.startsWith('sign')
+        || taskName.startsWith('assemble')
+        || taskName.startsWith('bundle')
+        || taskName.startsWith('install')
 }
 
-if (releasePackagingRequested && !releaseSigningReady) {
-    // 严禁静默回退 Debug 签名，也绝不产出未签名 Release 包。
-    throw new GradleException(
-        'Release 打包缺少完整签名配置（环境变量 ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD，或本地 android/keystore.properties），或指定的 keystore 文件不存在。禁止回退 Debug 签名，已终止构建。'
-    )
+gradle.taskGraph.whenReady { graph ->
+    def releasePackagingInGraph = graph.allTasks.any { task ->
+        isReleasePackagingGraphTask(task)
+    }
+    if (releasePackagingInGraph && !releaseSigningReady) {
+        // 严禁静默回退 Debug 签名，也绝不产出未签名 Release 包。assembleDebug 不会进入该分支。
+        throw new GradleException(
+            'Release 打包缺少完整签名配置（环境变量 ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD，或本地 android/keystore.properties），或指定的 keystore 文件不存在。禁止回退 Debug 签名，已终止构建。'
+        )
+    }
 }
 
 android {
