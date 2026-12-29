@@ -35,3 +35,13 @@ ios/DerivedData/
 *.ipa
 *.p12
 *.mobileprovision
+
+# Capacitor Android generated web assets, native build artifacts, and signing secrets
+android/app/src/main/assets/public/
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.keystore
+*.jks
+keystore.properties

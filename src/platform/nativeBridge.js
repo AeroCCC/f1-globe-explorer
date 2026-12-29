@@ -7,9 +7,21 @@ import { SplashScreen } from '@capacitor/splash-screen'
 import { StatusBar, Style } from '@capacitor/status-bar'
 
 export const NATIVE_SHELL_BACKGROUND = '#050914'
-export const SHARE_SITE_URL = 'https://f1-globe-zeta.vercel.app'
+export const DEFAULT_SHARE_SITE_URL = 'https://f1-globe-zeta.vercel.app'
 
 const HAPTIC_KINDS = new Set(['light', 'selection', 'medium'])
+const NATIVE_SHELL_PLATFORMS = new Set(['ios', 'android'])
+
+// 分享落地页优先读构建期 VITE_SHARE_SITE_URL；未配置或空白时回落现网地址，保证 Web / iOS 行为不变。
+export function resolveShareSiteUrl(configuredUrl = import.meta.env?.VITE_SHARE_SITE_URL) {
+  if (typeof configuredUrl === 'string' && configuredUrl.trim() !== '') {
+    return configuredUrl.trim()
+  }
+
+  return DEFAULT_SHARE_SITE_URL
+}
+
+export const SHARE_SITE_URL = resolveShareSiteUrl()
 
 function resolveRuntime(overrides = {}) {
   return {
@@ -71,19 +83,47 @@ function bindAsyncPluginListener(addListener, eventName, handler) {
   }
 }
 
-export function isNativeIos(overrides) {
-  const runtime = resolveRuntime(overrides)
-
+function readNativePlatform(runtime) {
   try {
-    return Boolean(runtime.Capacitor?.isNativePlatform?.() && runtime.Capacitor?.getPlatform?.() === 'ios')
+    if (!runtime.Capacitor?.isNativePlatform?.()) return null
+    const platform = runtime.Capacitor?.getPlatform?.()
+    return typeof platform === 'string' ? platform : null
   } catch {
-    return false
+    return null
   }
 }
 
+function readAndroidOsMajorVersion(runtime) {
+  const userAgent = String(runtime.navigator?.userAgent ?? '')
+  const match = userAgent.match(/Android\s+(\d+)/i)
+  if (!match) return null
+
+  const major = Number(match[1])
+  return Number.isFinite(major) ? major : null
+}
+
+// Android 15+ 强制 edge-to-edge，StatusBar.setBackgroundColor 不可用；解析不到版本时仍尝试调用，失败由外层吞掉。
+function shouldSkipStatusBarBackgroundColor(runtime) {
+  if (readNativePlatform(runtime) !== 'android') return false
+  const androidMajor = readAndroidOsMajorVersion(runtime)
+  return androidMajor != null && androidMajor >= 15
+}
+
+// 通用原生壳判断：仅 Capacitor 原生环境且平台为 ios / android。Web 浏览器（含窄屏移动端）一律返回 false。
+export function isNativeShell(overrides) {
+  const runtime = resolveRuntime(overrides)
+  const platform = readNativePlatform(runtime)
+  return platform != null && NATIVE_SHELL_PLATFORMS.has(platform)
+}
+
+export function isNativeIos(overrides) {
+  const runtime = resolveRuntime(overrides)
+  return readNativePlatform(runtime) === 'ios'
+}
+
 export async function initNativeShell(overrides) {
-  // 仅原生 iOS 需要改状态栏并主动收起启动页；Web 端保持现有浏览器 chrome。
-  if (!isNativeIos(overrides)) return false
+  // 原生 iOS / Android 都需要改状态栏并主动收起启动页；Web 端保持现有浏览器 chrome。
+  if (!isNativeShell(overrides)) return false
 
   const runtime = resolveRuntime(overrides)
 
@@ -93,15 +133,17 @@ export async function initNativeShell(overrides) {
     // 状态栏样式失败不影响后续隐藏启动页。
   }
 
-  try {
-    // iOS 上 setBackgroundColor 可能不可用，失败时静默跳过。
-    await runtime.StatusBar.setBackgroundColor?.({ color: NATIVE_SHELL_BACKGROUND })
-  } catch {
-    // 背景色不受支持时继续使用系统默认状态栏底色。
+  if (!shouldSkipStatusBarBackgroundColor(runtime)) {
+    try {
+      // iOS 上 setBackgroundColor 可能不可用；Android 14 及以下仍可设置底色。失败时静默跳过。
+      await runtime.StatusBar.setBackgroundColor?.({ color: NATIVE_SHELL_BACKGROUND })
+    } catch {
+      // 背景色不受支持时继续使用系统默认状态栏底色。
+    }
   }
 
   try {
-    // launchAutoHide 为 false，必须等前端挂载后再 hide，避免启动页过早消失露出白屏。
+    // launchAutoHide 为 false，必须等前端挂载后再 hide，避免 Android / iOS 卡在启动页或过早露出白屏。
     await runtime.SplashScreen.hide()
   } catch {
     // 启动页隐藏失败时不阻断应用渲染。
@@ -111,7 +153,7 @@ export async function initNativeShell(overrides) {
 }
 
 export async function triggerHaptic(kind = 'light', overrides) {
-  if (!isNativeIos(overrides)) return false
+  if (!isNativeShell(overrides)) return false
 
   const runtime = resolveRuntime(overrides)
   const resolvedKind = HAPTIC_KINDS.has(kind) ? kind : 'light'
@@ -131,8 +173,8 @@ export async function triggerHaptic(kind = 'light', overrides) {
 }
 
 export function canShareContent(overrides) {
-  // 原生 iOS 走 Share 插件；Web 仅在浏览器真正提供 navigator.share 时展示按钮。
-  if (isNativeIos(overrides)) return true
+  // 原生 iOS / Android 走 Share 插件；Web 仅在浏览器真正提供 navigator.share 时展示按钮。
+  if (isNativeShell(overrides)) return true
   return Boolean(readWebShare(resolveRuntime(overrides)))
 }
 
@@ -143,7 +185,7 @@ export async function shareContent({ title, text, url } = {}, overrides) {
     url: url ?? SHARE_SITE_URL,
   }
 
-  if (isNativeIos(overrides)) {
+  if (isNativeShell(overrides)) {
     try {
       await resolveRuntime(overrides).Share.share(payload)
       return true
@@ -183,7 +225,7 @@ export function subscribeAppVisibility(onVisibilityChange, overrides) {
     })
   }
 
-  if (isNativeIos(overrides) && typeof runtime.App?.addListener === 'function') {
+  if (isNativeShell(overrides) && typeof runtime.App?.addListener === 'function') {
     // 原生前后台以 appStateChange.isActive 为准，映射成与 document.visibilityState 相同的 hidden/visible。
     cleanups.push(
       bindAsyncPluginListener(runtime.App.addListener.bind(runtime.App), 'appStateChange', (state) => {
@@ -211,7 +253,7 @@ export function subscribeNetworkStatus(onStatusChange, overrides) {
 
   const runtime = resolveRuntime(overrides)
 
-  if (isNativeIos(overrides) && typeof runtime.Network?.addListener === 'function') {
+  if (isNativeShell(overrides) && typeof runtime.Network?.addListener === 'function') {
     return bindAsyncPluginListener(
       runtime.Network.addListener.bind(runtime.Network),
       'networkStatusChange',

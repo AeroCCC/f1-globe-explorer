@@ -6,6 +6,7 @@ import {
   getGlobeScaleForViewport,
   getOrbitMaxDistanceForViewport,
   globeConfig,
+  resolveGlobeRenderPlatform,
 } from './globeConfig'
 
 describe('globeConfig', () => {
@@ -136,12 +137,54 @@ describe('getGlobeRenderProfile', () => {
     expect(getGlobeRenderProfile({ isMobile: true, platform: 'IOS' }).dpr).toEqual([1, 1.5])
   })
 
+  it('uses the mobile profile for native Android even on tablet or wide viewports', () => {
+    expect(getGlobeRenderProfile({ isMobile: false, platform: 'android' })).toEqual({
+      dpr: [1, 1.5],
+      earthSegments: 64,
+      cloudSegments: 48,
+      atmosphereSegments: 48,
+      starsCount: 800,
+    })
+    expect(getGlobeRenderProfile({ isMobile: false, platform: ' Android ' }).starsCount).toBe(800)
+  })
+
+  it('keeps the web 768px breakpoint when the runtime platform is web', () => {
+    expect(getGlobeRenderProfile({ isMobile: false, platform: 'web' }).starsCount).toBe(1800)
+    expect(getGlobeRenderProfile({ isMobile: true, platform: 'web' }).starsCount).toBe(800)
+  })
+
   it('returns independent dpr tuples so callers cannot mutate the shared profile', () => {
     const first = getGlobeRenderProfile({ isMobile: false, platform: 'web' })
     const second = getGlobeRenderProfile({ isMobile: false, platform: 'web' })
     first.dpr[1] = 9
     expect(second.dpr).toEqual([1, 2])
     expect(getGlobeRenderProfile({ isMobile: false, platform: 'web' }).dpr).toEqual([1, 2])
+  })
+})
+
+describe('resolveGlobeRenderPlatform', () => {
+  it('prefers an explicit native Capacitor runtime over a missing Vite platform', () => {
+    expect(
+      resolveGlobeRenderPlatform({
+        envPlatform: undefined,
+        capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
+      }),
+    ).toBe('android')
+    expect(
+      resolveGlobeRenderPlatform({
+        envPlatform: '',
+        capacitor: { isNativePlatform: () => true, getPlatform: () => 'ios' },
+      }),
+    ).toBe('ios')
+  })
+
+  it('does not treat a mobile web browser as a native Android or iOS shell', () => {
+    expect(
+      resolveGlobeRenderPlatform({
+        envPlatform: undefined,
+        capacitor: { isNativePlatform: () => false, getPlatform: () => 'web' },
+      }),
+    ).toBeUndefined()
   })
 })
 

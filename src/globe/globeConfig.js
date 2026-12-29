@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core'
+
 export const globeConfig = {
   camera: {
     position: [0, 0.1, 6.05],
@@ -115,12 +117,44 @@ const MOBILE_RENDER_PROFILE = {
   starsCount: 800,
 }
 
-function readDefaultPlatform() {
-  return import.meta.env?.VITE_PLATFORM
+const NATIVE_MOBILE_RENDER_PLATFORMS = new Set(['ios', 'android'])
+
+function normalizePlatform(platform) {
+  return typeof platform === 'string' ? platform.trim().toLowerCase() : ''
 }
 
-function isIosPlatform(platform) {
-  return typeof platform === 'string' && platform.trim().toLowerCase() === 'ios'
+function isNativeMobileRenderPlatform(platform) {
+  return NATIVE_MOBILE_RENDER_PLATFORMS.has(normalizePlatform(platform))
+}
+
+function readCapacitorRuntime(capacitor) {
+  if (capacitor) return capacitor
+  return Capacitor
+}
+
+// 运行时平台：原生壳优先采用 Capacitor 平台；Web 浏览器即使是窄屏也不得被识别成 ios / android。
+export function resolveGlobeRenderPlatform({
+  envPlatform = import.meta.env?.VITE_PLATFORM,
+  capacitor,
+} = {}) {
+  try {
+    const runtime = readCapacitorRuntime(capacitor)
+    if (runtime?.isNativePlatform?.()) {
+      const runtimePlatform = normalizePlatform(runtime.getPlatform?.())
+      if (isNativeMobileRenderPlatform(runtimePlatform)) {
+        return runtimePlatform
+      }
+    }
+  } catch {
+    // Capacitor 桥不可用时回落到构建期 VITE_PLATFORM，避免渲染档判断抛错。
+  }
+
+  const normalizedEnvPlatform = normalizePlatform(envPlatform)
+  return normalizedEnvPlatform === '' ? undefined : normalizedEnvPlatform
+}
+
+function readDefaultPlatform() {
+  return resolveGlobeRenderPlatform()
 }
 
 function cloneRenderProfile(profile) {
@@ -135,7 +169,8 @@ function cloneRenderProfile(profile) {
 
 export function getGlobeRenderProfile({ isMobile, platform } = {}) {
   const resolvedPlatform = platform === undefined ? readDefaultPlatform() : platform
-  if (Boolean(isMobile) || isIosPlatform(resolvedPlatform)) {
+  // 任意宽度的原生 iOS / Android（含平板与宽屏）都走移动 3D 档；Web 仍只看 768px 断点。
+  if (Boolean(isMobile) || isNativeMobileRenderPlatform(resolvedPlatform)) {
     return cloneRenderProfile(MOBILE_RENDER_PROFILE)
   }
 

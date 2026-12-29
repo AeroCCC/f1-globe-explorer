@@ -9,6 +9,7 @@ import {
   getGlobeScaleForViewport,
   getOrbitMaxDistanceForViewport,
   globeConfig,
+  resolveGlobeRenderPlatform,
 } from './globeConfig'
 import {
   attachWebGLContextRecovery,
@@ -250,7 +251,12 @@ export function GlobeScene({
   const detachContextRef = useRef(null)
   const [camera] = useState(readInitialCamera)
   const isMobile = useViewportMode()
-  const renderProfile = useMemo(() => getGlobeRenderProfile({ isMobile }), [isMobile])
+  // 把运行时平台一并传入：原生 Android 平板即使宽于 768px 也使用移动 3D 档。
+  const renderPlatform = resolveGlobeRenderPlatform()
+  const renderProfile = useMemo(
+    () => getGlobeRenderProfile({ isMobile, platform: renderPlatform }),
+    [isMobile, renderPlatform],
+  )
   const [animationsPaused, setAnimationsPaused] = useState(() =>
     isPageHidden(readDocumentVisibility(typeof document === 'undefined' ? undefined : document)),
   )
@@ -258,7 +264,7 @@ export function GlobeScene({
   const [canvasKey, setCanvasKey] = useState(0)
 
   useEffect(() => {
-    // 同时覆盖浏览器 visibilitychange 与原生 iOS appStateChange；卸载时必须跑完返回的清理函数。
+    // 同时覆盖浏览器 visibilitychange 与原生 iOS / Android appStateChange；卸载时必须跑完返回的清理函数。
     return subscribeAppVisibility((visibilityState) => {
       setAnimationsPaused(isPageHidden(visibilityState))
     })

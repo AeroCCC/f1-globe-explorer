@@ -10,8 +10,11 @@
     "dev": "vite",
     "build": "vite build",
     "build:ios": "vite build --mode ios",
+    "build:android": "node scripts/assertAndroidHttpsApi.js && vite build --mode android",
     "cap:copy:ios": "npm run build:ios && npx cap copy ios",
     "cap:sync:ios": "npm run build:ios && npx cap sync ios",
+    "cap:copy:android": "npm run build:android && npx cap copy android",
+    "cap:sync:android": "npm run build:android && npx cap sync android",
     "test": "vitest run",
     "lint": "eslint .",
     "db:migrate": "node server/db/migrate.js",
@@ -21,6 +24,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
     "@capacitor/haptics": "^9.0.0",

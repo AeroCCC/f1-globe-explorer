@@ -77,17 +77,54 @@ describe('API CORS and OPTIONS preflight', () => {
   it('allows the default Capacitor and localhost origins', async () => {
     const capacitor = await callRoute({ origin: 'capacitor://localhost' })
     const localhost = await callRoute({ origin: 'http://localhost' })
+    const androidLocalhost = await callRoute({ origin: 'https://localhost' })
+    const production = await callRoute({ origin: ALLOWED_ORIGIN })
 
     expect(capacitor.headers['Access-Control-Allow-Origin']).toBe('capacitor://localhost')
     expect(localhost.headers['Access-Control-Allow-Origin']).toBe('http://localhost')
+    expect(androidLocalhost.headers['Access-Control-Allow-Origin']).toBe('https://localhost')
+    expect(production.headers['Access-Control-Allow-Origin']).toBe(ALLOWED_ORIGIN)
+  })
+
+  it('allows GET, POST, OPTIONS, and error responses from the Android https://localhost origin', async () => {
+    const getRes = await callRoute({ origin: 'https://localhost' })
+    const postRes = await callRoute({
+      method: 'POST',
+      origin: 'https://localhost',
+      allowedMethods: ['POST'],
+    })
+    const optionsRes = await callRoute({
+      method: 'OPTIONS',
+      origin: 'https://localhost',
+      allowedMethods: ['GET'],
+    })
+    const errorRes = await callRoute({
+      origin: 'https://localhost',
+      handler: async () => {
+        throw new ApiError(404, 'CIRCUIT_NOT_FOUND', '未找到赛道')
+      },
+    })
+
+    expect(getRes.statusCode).toBe(200)
+    expect(getRes.headers['Access-Control-Allow-Origin']).toBe('https://localhost')
+    expect(postRes.statusCode).toBe(200)
+    expect(postRes.headers['Access-Control-Allow-Origin']).toBe('https://localhost')
+    expect(optionsRes.statusCode).toBe(204)
+    expect(optionsRes.headers['Access-Control-Allow-Origin']).toBe('https://localhost')
+    expect(errorRes.statusCode).toBe(404)
+    expect(errorRes.headers['Access-Control-Allow-Origin']).toBe('https://localhost')
   })
 
   it('does not set Access-Control-Allow-Origin for a non-whitelisted origin', async () => {
     const res = await callRoute({ origin: 'https://evil.example' })
+    const lookalike = await callRoute({ origin: 'https://localhost.evil.example' })
+    const httpLookalike = await callRoute({ origin: 'https://localhost.example' })
 
     expect(res.statusCode).toBe(200)
     expect(res.headers['Access-Control-Allow-Origin']).toBeUndefined()
     expect(res.headers.Vary).toBe('Origin')
+    expect(lookalike.headers['Access-Control-Allow-Origin']).toBeUndefined()
+    expect(httpLookalike.headers['Access-Control-Allow-Origin']).toBeUndefined()
   })
 
   it('appends extra allowed origins from CORS_ALLOWED_ORIGINS after trimming empty items', async () => {
