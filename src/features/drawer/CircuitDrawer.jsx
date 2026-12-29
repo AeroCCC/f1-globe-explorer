@@ -13,6 +13,7 @@ import { CircuitHistoryTab } from './CircuitHistoryTab'
 import { CircuitOverviewTab } from './CircuitOverviewTab'
 import { resolveAiGenerationErrorMessage } from './aiGenerationError'
 import { drawerTabs, getCircuitTabModel } from './circuitTabContent'
+import { getAiGenerateActionState } from './aiGenerateAction'
 
 function formatLength(value) {
   return `${value.toFixed(3)} 公里`
@@ -210,6 +211,11 @@ export function CircuitDrawer({
           generatedAiInsight={generatedAiInsight?.circuitId === circuit.circuitId ? generatedAiInsight : null}
           aiGenerationState={aiGenerationState}
           onGenerateAiInsight={handleGenerateAiInsight}
+          generateAction={getAiGenerateActionState({
+            currentCircuitId: circuit.circuitId,
+            generatingCircuitId: aiGenerationState.circuitId,
+            generationStatus: aiGenerationState.status,
+          })}
         />
       </section>
       </aside>
@@ -217,7 +223,15 @@ export function CircuitDrawer({
   )
 }
 
-function DrawerTabContent({ circuit, activeTab, onTabChange, generatedAiInsight, aiGenerationState, onGenerateAiInsight }) {
+function DrawerTabContent({
+  circuit,
+  activeTab,
+  onTabChange,
+  generatedAiInsight,
+  aiGenerationState,
+  onGenerateAiInsight,
+  generateAction,
+}) {
   const model = getCircuitTabModel(circuit, activeTab)
 
   if (activeTab === 'overview') {
@@ -235,7 +249,7 @@ function DrawerTabContent({ circuit, activeTab, onTabChange, generatedAiInsight,
   if (activeTab === 'ai') {
     return (
       <CircuitAiTab
-        model={createAiModel(model, circuit.circuitId, generatedAiInsight, aiGenerationState)}
+        model={createAiModel(model, circuit.circuitId, generatedAiInsight, aiGenerationState, generateAction)}
         onGenerate={onGenerateAiInsight}
       />
     )
@@ -244,13 +258,15 @@ function DrawerTabContent({ circuit, activeTab, onTabChange, generatedAiInsight,
   return <CircuitOverviewTab model={getCircuitTabModel(circuit, 'overview')} onTabChange={onTabChange} />
 }
 
-function createAiModel(baseModel, circuitId, generatedAiInsight, generationState) {
+function createAiModel(baseModel, circuitId, generatedAiInsight, generationState, generateAction) {
   if (generatedAiInsight?.circuitId === circuitId) {
     return {
       status: 'ready',
       modelName: generatedAiInsight.modelName,
       generatedAt: generatedAiInsight.generatedAt,
       insight: generatedAiInsight.insight,
+      generateDisabled: generateAction?.disabled,
+      generateLabel: generateAction?.label,
     }
   }
 
@@ -270,5 +286,9 @@ function createAiModel(baseModel, circuitId, generatedAiInsight, generationState
     }
   }
 
-  return baseModel
+  return {
+    ...baseModel,
+    generateDisabled: generateAction?.disabled,
+    generateLabel: generateAction?.label,
+  }
 }

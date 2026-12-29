@@ -19,6 +19,7 @@ import {
 } from './globeRuntime'
 import { subscribeAppVisibility } from '../platform/nativeBridge'
 import { getCanvasFrameloop } from '../platform/appVisibility'
+import { createGlobeWebGLRenderer } from './webglSupport'
 import { isMobileViewport, useViewportMode } from '../features/app-state/useViewportMode'
 import { GlobeMarker } from './GlobeMarker'
 import { getFocusedGlobeRotation } from './geo'
@@ -247,6 +248,7 @@ export function GlobeScene({
   onHoverCircuit,
   onSelectCircuit,
   onUserControlGlobe,
+  onRenderFailure,
 }) {
   const earthRef = useRef(null)
   const detachContextRef = useRef(null)
@@ -298,7 +300,7 @@ export function GlobeScene({
         className="globeCanvas"
         camera={camera}
         dpr={renderProfile.dpr}
-        gl={{ antialias: true, alpha: true }}
+        gl={(defaultProps) => createGlobeWebGLRenderer(defaultProps, onRenderFailure)}
         // 后台把 frameloop 切到 never，真正停掉 R3F 循环；回前台再恢复 always。
         frameloop={getCanvasFrameloop(animationsPaused)}
         onCreated={handleCanvasCreated}

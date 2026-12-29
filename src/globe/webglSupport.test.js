@@ -1,19 +1,48 @@
-import { describe, expect, it } from 'vitest'
-import { canCreateWebGLContext, resolveGlobeStageMode } from './webglSupport'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  GLOBE_WEBGL_CONTEXT_ATTRIBUTES,
+  canCreateWebGLContext,
+  createGlobeWebGLRenderer,
+  resolveGlobeStageMode,
+} from './webglSupport'
 
 describe('canCreateWebGLContext', () => {
-  it('returns true only when a canvas can create a WebGL context', () => {
-    const doc = {
-      createElement() {
-        return {
-          getContext(type) {
-            return type === 'webgl' ? { drawingBufferWidth: 1 } : null
-          },
-        }
-      },
-    }
+  it('returns true only when a canvas can create a WebGL 2 context with Canvas attributes', () => {
+    const loseContext = vi.fn()
+    const getContext = vi.fn((type, attrs) => {
+      if (type !== 'webgl2') return null
+      expect(attrs).toEqual(GLOBE_WEBGL_CONTEXT_ATTRIBUTES)
+      return {
+        drawingBufferWidth: 1,
+        getExtension(name) {
+          return name === 'WEBGL_lose_context' ? { loseContext } : null
+        },
+      }
+    })
 
-    expect(canCreateWebGLContext(doc)).toBe(true)
+    expect(
+      canCreateWebGLContext({
+        createElement() {
+          return { getContext }
+        },
+      }),
+    ).toBe(true)
+    expect(getContext).toHaveBeenCalledWith('webgl2', GLOBE_WEBGL_CONTEXT_ATTRIBUTES)
+    expect(loseContext).toHaveBeenCalledTimes(1)
+  })
+
+  it('treats WebGL 1 only devices as unavailable', () => {
+    expect(
+      canCreateWebGLContext({
+        createElement() {
+          return {
+            getContext(type) {
+              return type === 'webgl' || type === 'experimental-webgl' ? { drawingBufferWidth: 1 } : null
+            },
+          }
+        },
+      }),
+    ).toBe(false)
   })
 
   it('fails closed when canvas creation or getContext throws', () => {
@@ -36,6 +65,27 @@ describe('canCreateWebGLContext', () => {
         },
       }),
     ).toBe(false)
+  })
+})
+
+describe('createGlobeWebGLRenderer', () => {
+  it('notifies onRenderFailure and swallows async renderer creation errors', async () => {
+    const onRenderFailure = vi.fn()
+    class FailingRenderer {
+      constructor() {
+        throw new Error('Error creating WebGL context.')
+      }
+    }
+
+    const result = createGlobeWebGLRenderer({ canvas: {} }, onRenderFailure, FailingRenderer)
+    expect(onRenderFailure).toHaveBeenCalledTimes(1)
+    expect(result).toBeInstanceOf(Promise)
+
+    const settled = await Promise.race([
+      result.then(() => 'resolved'),
+      Promise.resolve('pending'),
+    ])
+    expect(settled).toBe('pending')
   })
 })
 

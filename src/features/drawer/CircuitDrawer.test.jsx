@@ -44,3 +44,23 @@ describe('CircuitDrawer compare entry', () => {
     expect(html).toContain('开始对比（1/2）')
   })
 })
+
+describe('CircuitDrawer AI generate action', () => {
+  it('keeps the generate button available on the AI tab when no other circuit is generating', () => {
+    const html = renderToStaticMarkup(
+      <CircuitDrawer
+        circuit={monaco}
+        open
+        activeTab="ai"
+        onTabChange={() => {}}
+        onClose={() => {}}
+        compareIds={[]}
+        onToggleCompare={() => {}}
+        onOpenCompare={() => {}}
+      />,
+    )
+
+    expect(html).toContain('生成 AI 分析')
+    expect(html).not.toContain('正在生成其他赛道分析')
+  })
+})

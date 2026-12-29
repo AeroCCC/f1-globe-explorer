@@ -15,6 +15,7 @@ import {
   ANDROID_BACK_EXIT_PROMPT,
   ANDROID_BACK_EXIT_WINDOW_MS,
   getAndroidBackButtonAction,
+  isAndroidRootOverlayOpen,
   shouldClearAndroidExitPrompt,
 } from './platform/androidBackButton'
 import { isPageHidden } from './globe/globeRuntime'
@@ -53,8 +54,6 @@ function App() {
     triggerHaptic('light')
     selection.selectCircuit(circuitId)
     globeSelection.focusCircuit(circuitId)
-    // 打开抽屉视为离开根页面，立刻作废「再按一次退出」计时。
-    clearExitPrompt()
   }
 
   const circuitSearch = useCircuitSearch({
@@ -75,7 +74,6 @@ function App() {
       selection.closeDrawer()
     }
     circuitCompare.openCompare()
-    clearExitPrompt()
   }
 
   const handleLocateCompareCircuit = (circuitId) => {
@@ -107,12 +105,10 @@ function App() {
 
   const handleOpenSearch = () => {
     circuitSearch.openSearch()
-    clearExitPrompt()
   }
 
   const handleOpenDrawer = () => {
     selection.openDrawer()
-    clearExitPrompt()
   }
 
   useEffect(() => {
@@ -155,6 +151,28 @@ function App() {
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [])
+
+  useEffect(() => {
+    // 统一监听搜索 / 对比 / 抽屉打开状态，覆盖按钮点击与 Ctrl+K / Cmd+K 等入口。
+    // 将清理放到宏任务，避免在 effect 里同步 setState 触发级联渲染。
+    if (
+      !shouldClearAndroidExitPrompt({
+        overlayOpen: isAndroidRootOverlayOpen({
+          searchOpen: circuitSearch.open,
+          compareOpen: circuitCompare.open,
+          drawerOpen: selection.drawerOpen,
+        }),
+      })
+    ) {
+      return undefined
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      clearExitPrompt()
+    }, 0)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [circuitCompare.open, circuitSearch.open, clearExitPrompt, selection.drawerOpen])
 
   useEffect(() => {
     return subscribeAppVisibility((visibilityState) => {
@@ -257,6 +275,7 @@ function App() {
               onHoverCircuit={globeSelection.setHoveredCircuitId}
               onSelectCircuit={handleSelectCircuit}
               onUserControlGlobe={globeSelection.releaseFocusForUserControl}
+              onRenderFailure={() => setGlobeRenderFailed(true)}
             />
           </GlobeErrorBoundary>
         ) : (
@@ -321,7 +340,12 @@ function App() {
         searchShortcutLabel={circuitSearch.shortcutLabel}
       />
 
-      {exitPromptVisible ? (
+      {exitPromptVisible &&
+      !isAndroidRootOverlayOpen({
+        searchOpen: circuitSearch.open,
+        compareOpen: circuitCompare.open,
+        drawerOpen: selection.drawerOpen,
+      }) ? (
         <div className="androidExitPrompt" role="status" aria-live="polite">
           {ANDROID_BACK_EXIT_PROMPT}
         </div>
