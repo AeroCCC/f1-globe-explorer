@@ -7,14 +7,124 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// 读取第一个非空白字符串；空白值视为未配置，避免空环境变量覆盖后续来源。
+def firstNonBlank = { List candidates ->
+    for (candidate in candidates) {
+        if (candidate == null) {
+            continue
+        }
+        def text = candidate.toString().trim()
+        if (text != '') {
+            return text
+        }
+    }
+    return null
+}
+
+// versionName 默认 1.0.0；Gradle -PversionName 优先于环境变量 ANDROID_VERSION_NAME。
+def resolvedVersionName = firstNonBlank([
+    findProperty('versionName'),
+    System.getenv('ANDROID_VERSION_NAME'),
+    '1.0.0',
+])
+
+// versionCode 默认 1；Gradle -PversionCode 优先于环境变量 ANDROID_VERSION_CODE。
+def resolvedVersionCodeRaw = firstNonBlank([
+    findProperty('versionCode'),
+    System.getenv('ANDROID_VERSION_CODE'),
+    '1',
+])
+
+// versionCode 必须为正整数，非法值在配置阶段直接失败，避免打出无法升级的包。
+if (!(resolvedVersionCodeRaw ==~ /^[1-9][0-9]*$/)) {
+    throw new GradleException("versionCode 必须为正整数，当前值非法：${resolvedVersionCodeRaw}")
+}
+def resolvedVersionCode = resolvedVersionCodeRaw.toInteger()
+
+// 本地签名文件位于 android/keystore.properties，已被 gitignore，禁止入库。
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { stream ->
+        keystoreProperties.load(stream)
+    }
+}
+
+// 签名字段读取顺序：环境变量优先，其次 keystore.properties。日志中绝不打印这些值。
+def releaseStorePath = firstNonBlank([
+    System.getenv('ANDROID_KEYSTORE_PATH'),
+    keystoreProperties.getProperty('ANDROID_KEYSTORE_PATH'),
+    keystoreProperties.getProperty('storeFile'),
+])
+def releaseStorePassword = firstNonBlank([
+    System.getenv('ANDROID_KEYSTORE_PASSWORD'),
+    keystoreProperties.getProperty('ANDROID_KEYSTORE_PASSWORD'),
+    keystoreProperties.getProperty('storePassword'),
+])
+def releaseKeyAlias = firstNonBlank([
+    System.getenv('ANDROID_KEY_ALIAS'),
+    keystoreProperties.getProperty('ANDROID_KEY_ALIAS'),
+    keystoreProperties.getProperty('keyAlias'),
+])
+def releaseKeyPassword = firstNonBlank([
+    System.getenv('ANDROID_KEY_PASSWORD'),
+    keystoreProperties.getProperty('ANDROID_KEY_PASSWORD'),
+    keystoreProperties.getProperty('keyPassword'),
+])
+
+// 将相对路径解析为绝对文件：先相对 android/，再相对 android/app/。
+def resolveKeystoreFile = { String storePath ->
+    if (storePath == null) {
+        return null
+    }
+    def candidate = new File(storePath)
+    if (candidate.isAbsolute()) {
+        return candidate
+    }
+    def fromAndroidRoot = rootProject.file(storePath)
+    if (fromAndroidRoot.exists()) {
+        return fromAndroidRoot
+    }
+    return file(storePath)
+}
+
+def releaseKeystoreFile = resolveKeystoreFile(releaseStorePath)
+def releaseSigningReady = releaseStorePath != null
+    && releaseStorePassword != null
+    && releaseKeyAlias != null
+    && releaseKeyPassword != null
+    && releaseKeystoreFile != null
+    && releaseKeystoreFile.exists()
+
+// 仅当请求会产出 APK/AAB 的 Release 打包任务时强制校验签名；assembleDebug 不受影响。
+def isReleasePackagingTask = { String rawName ->
+    def simpleName = rawName.contains(':') ? rawName.substring(rawName.lastIndexOf(':') + 1) : rawName
+    def normalized = simpleName.toLowerCase()
+    if (!normalized.contains('release')) {
+        return false
+    }
+    return normalized.contains('assemble') || normalized.contains('bundle') || normalized.contains('package')
+}
+def releasePackagingRequested = gradle.startParameter.taskNames.any { taskName ->
+    isReleasePackagingTask(taskName.toString())
+}
+
+if (releasePackagingRequested && !releaseSigningReady) {
+    // 严禁静默回退 Debug 签名，也绝不产出未签名 Release 包。
+    throw new GradleException(
+        'Release 打包缺少完整签名配置（环境变量 ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD，或本地 android/keystore.properties），或指定的 keystore 文件不存在。禁止回退 Debug 签名，已终止构建。'
+    )
+}
+
 android {
     namespace = "com.aeroccc.gpglobe"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.aeroccc.gpglobe"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,10 +132,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            // 仅在四要素齐全且 keystore 文件存在时写入 Release 签名，避免 Debug 构建被密钥缺失拖垮。
+            if (releaseSigningReady) {
+                storeFile releaseKeystoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (releaseSigningReady) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

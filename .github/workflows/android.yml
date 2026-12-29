@@ -1,0 +1,266 @@
+# Android Linux CI：PR/push 只做无密钥 Debug 校验；Release 仅手动或 android-v* tag 触发。
+name: Android CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+    tags:
+      - android-v*
+  workflow_dispatch:
+    inputs:
+      build_aab:
+        description: 是否额外执行 bundleRelease 产出 AAB
+        type: boolean
+        default: false
+      version_name:
+        description: 可选 versionName，留空则使用 Gradle 默认 1.0.0
+        required: false
+        type: string
+      version_code:
+        description: 可选 versionCode，必须为正整数；留空则使用 Gradle 默认 1
+        required: false
+        type: string
+
+# 最小权限：工作流只读取仓库内容，不写 packages / id-token。
+permissions:
+  contents: read
+
+jobs:
+  debug-apk:
+    name: Debug APK verify
+    # PR、push 到 main、以及手动触发时跑无密钥校验；tag 发版不走本 Job。
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK for compileSdk 37
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 37 and build-tools
+        # 安装 platforms;android-37（或官方实际提供的 platforms;android-37.0）与 build-tools;37.x，
+        # 确保后续 assembleDebug、aapt2、apksigner 能在 ubuntu-latest 上运行。
+        run: bash .github/scripts/setup-android-sdk.sh
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build web
+        run: npm run build
+
+      - name: Build iOS web assets
+        run: npm run build:ios
+
+      - name: Sync Android Capacitor project
+        run: npm run cap:sync:android
+
+      - name: Assemble Debug APK
+        working-directory: android
+        run: |
+          # 确保 wrapper 可执行；本 Job 绝不读取任何 secrets，也不需要 Release keystore。
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Validate Debug APK package, targetSdk, and permissions
+        run: |
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            APK_PATH="$(find android/app/build/outputs/apk/debug -name '*.apk' | head -n 1)"
+          fi
+          # 使用 aapt2 dump badging / aapt2 dump permissions 校验：
+          # packageName 必须为 com.aeroccc.gpglobe，targetSdkVersion 必须为 37，
+          # 合并权限仅允许 android.permission.INTERNET /
+          # android.permission.ACCESS_NETWORK_STATE / android.permission.VIBRATE，
+          # 以及系统可能注入的 com.aeroccc.gpglobe.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION。
+          bash .github/scripts/assert-android-apk.sh "$APK_PATH"
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    name: Protected Release build
+    # 仅 workflow_dispatch 或 android-v* tag；绝不响应 pull_request / fork PR。
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/android-v')
+    runs-on: ubuntu-latest
+    environment: android-release
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK for compileSdk 37
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 37 and build-tools
+        run: bash .github/scripts/setup-android-sdk.sh
+
+      - name: Validate required Release secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          # 缺任一 Secret 立即失败；全程不打印密钥、密码或 Base64 内容。
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            eval "value=\${$name:-}"
+            if [ -z "$value" ]; then
+              echo "缺少必需的 Release Secret：$name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Release Secrets 已配置。"
+
+      - name: Decode Release keystore to runner temp path
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          # 只把解码后的二进制写到 runner 临时路径，不回显 Base64。
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Export optional Vite Variables when non-empty
+        env:
+          VAR_VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VAR_VITE_SHARE_SITE_URL: ${{ vars.VITE_SHARE_SITE_URL }}
+        run: |
+          # GitHub Variables 仅在非空时导出，避免空字符串覆盖仓库内 .env.android。
+          if [ -n "${VAR_VITE_API_BASE_URL}" ]; then
+            echo "VITE_API_BASE_URL=${VAR_VITE_API_BASE_URL}" >> "$GITHUB_ENV"
+          fi
+          if [ -n "${VAR_VITE_SHARE_SITE_URL}" ]; then
+            echo "VITE_SHARE_SITE_URL=${VAR_VITE_SHARE_SITE_URL}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Export optional version inputs when non-empty
+        env:
+          INPUT_VERSION_NAME: ${{ github.event.inputs.version_name }}
+          INPUT_VERSION_CODE: ${{ github.event.inputs.version_code }}
+        run: |
+          if [ -n "${INPUT_VERSION_NAME}" ]; then
+            echo "ANDROID_VERSION_NAME=${INPUT_VERSION_NAME}" >> "$GITHUB_ENV"
+          fi
+          if [ -n "${INPUT_VERSION_CODE}" ]; then
+            echo "ANDROID_VERSION_CODE=${INPUT_VERSION_CODE}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Sync Android Capacitor project
+        run: npm run cap:sync:android
+
+      - name: Assemble Release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --stacktrace
+
+      - name: Bundle Release AAB when requested
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.build_aab == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew bundleRelease --stacktrace
+
+      - name: Verify Release APK signature, package, permissions, and HTTPS API
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            APK_PATH="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          fi
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BUILD_TOOLS_DIR="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          export PATH="$BUILD_TOOLS_DIR:$PATH"
+          # 1. 验证 Release APK 签名证书。
+          apksigner verify --print-certs "$APK_PATH"
+          # 2. 用 aapt2 dump badging / aapt2 dump permissions 校验包名、targetSdkVersion=37 与最小权限白名单
+          #    （android.permission.INTERNET / ACCESS_NETWORK_STATE / VIBRATE，
+          #    以及可选的 com.aeroccc.gpglobe.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION）。
+          bash .github/scripts/assert-android-apk.sh "$APK_PATH"
+          # 3. 校验 APK 内嵌前端静态资源中的 API 基址为有效 https://，不含 http:// 生产 API。
+          bash .github/scripts/assert-android-https-api.sh "$APK_PATH"
+
+      - name: Write SHA-256 checksums to step summary
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            APK_PATH="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          fi
+          {
+            echo "## Android Release SHA-256"
+            echo
+            echo '```'
+            sha256sum "$APK_PATH"
+            if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then
+              sha256sum android/app/build/outputs/bundle/release/app-release.aab
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-artifacts
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Remove temporary Release keystore
+        if: always()
+        run: |
+          # 无论成功失败都删除 runner 临时 keystore，避免残留签名材料。
+          rm -f "$RUNNER_TEMP/release.keystore"
