@@ -49,12 +49,10 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Set up Android SDK for compileSdk 37
-        uses: android-actions/setup-android@v3
-
       - name: Install Android platform 37 and build-tools
-        # 安装 platforms;android-37（或官方实际提供的 platforms;android-37.0）与 build-tools;37.x，
-        # 确保后续 assembleDebug、aapt2、apksigner 能在 ubuntu-latest 上运行。
+        # 不走会默认安装废弃软件包的第三方 Android setup Action。
+        # 直接复用 ubuntu-latest 预装的 $ANDROID_HOME / sdkmanager，接受协议后安装
+        # platforms;android-37（或官方实际提供的 platforms;android-37.0）与 build-tools;37.x。
         run: bash .github/scripts/setup-android-sdk.sh
 
       - name: Install npm dependencies
@@ -125,10 +123,8 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Set up Android SDK for compileSdk 37
-        uses: android-actions/setup-android@v3
-
       - name: Install Android platform 37 and build-tools
+        # 与 Debug Job 相同：复用 runner 预装 SDK，不请求已废弃的 tools 包。
         run: bash .github/scripts/setup-android-sdk.sh
 
       - name: Validate required Release secrets

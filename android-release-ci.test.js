@@ -9,6 +9,9 @@ function readRepoFile(relativePath) {
 const workflowYaml = existsSync(new URL('./.github/workflows/android.yml', import.meta.url))
   ? readRepoFile('.github/workflows/android.yml')
   : ''
+const setupAndroidSdk = existsSync(new URL('./.github/scripts/setup-android-sdk.sh', import.meta.url))
+  ? readRepoFile('.github/scripts/setup-android-sdk.sh')
+  : ''
 const appGradle = readRepoFile('android/app/build.gradle')
 const rootGitignore = readRepoFile('.gitignore')
 const androidGitignore = readRepoFile('android/.gitignore')
@@ -123,6 +126,15 @@ describe('Android A3 release signing, Linux CI, and packaging guide', () => {
     expect(workflowYaml).toMatch(/java-version:\s*['"]?21/)
     expect(workflowYaml).toMatch(/platforms;android-37/)
     expect(workflowYaml).toMatch(/build-tools;37/)
+    // 禁止再走会安装废弃 tools 包的 setup-android Action，改为复用 runner 预装 sdkmanager。
+    expect(workflowYaml).not.toContain('uses: android-actions/setup-android')
+    expect(workflowYaml).toContain('setup-android-sdk.sh')
+    expect(setupAndroidSdk).toContain('sdkmanager')
+    expect(setupAndroidSdk).toContain('platforms;android-37')
+    expect(setupAndroidSdk).toMatch(/build-tools;37/)
+    expect(setupAndroidSdk).toContain('platform-tools')
+    // 不得把已废弃的独立 tools 包传给 sdkmanager；build-tools 名称本身是合法的。
+    expect(setupAndroidSdk).not.toMatch(/sdkmanager[^\n]*(?<!build-)(?<!platform-)\btools\b/)
     expect(workflowYaml).toMatch(/permissions:\s*\n\s*contents:\s*read/)
     expect(workflowYaml).toContain('pull_request')
     expect(workflowYaml).toMatch(/branches:\s*\n\s*-\s*main|branches:\s*\[main\]/)
@@ -137,6 +149,7 @@ describe('Android A3 release signing, Linux CI, and packaging guide', () => {
     expect(debugJob).toContain('npm run build')
     expect(debugJob).toContain('npm run build:ios')
     expect(debugJob).toContain('npm run cap:sync:android')
+    expect(debugJob).toContain('setup-android-sdk.sh')
     expect(debugJob).toContain('./gradlew assembleDebug')
     expect(debugJob).toMatch(/chmod \+x .*gradlew|android\/gradlew/)
     expect(debugJob).toContain('aapt2 dump badging')
@@ -174,6 +187,7 @@ describe('Android A3 release signing, Linux CI, and packaging guide', () => {
     expect(releaseJob).toMatch(/\$RUNNER_TEMP\/release\.keystore|RUNNER_TEMP.*keystore/)
     expect(releaseJob).toMatch(/if:\s*always\(\)/)
     expect(releaseJob).toMatch(/rm -f/)
+    expect(releaseJob).toContain('setup-android-sdk.sh')
     expect(releaseJob).toContain('assembleRelease')
     expect(releaseJob).toContain('bundleRelease')
     expect(releaseJob).toContain('apksigner verify --print-certs')
