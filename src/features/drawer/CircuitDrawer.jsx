@@ -31,6 +31,8 @@ export function CircuitDrawer({
   const [generatedAiInsight, setGeneratedAiInsight] = useState(null)
   const [aiGenerationState, setAiGenerationState] = useState({ status: 'idle', message: '' })
   const backdropPointerDownRef = useRef(false)
+  // 关闭抽屉不会卸载本组件；用 inflight 锁避免生成中再次触发重复 POST。
+  const aiGenerateInflightRef = useRef(false)
 
   useEffect(() => {
     if (!open) backdropPointerDownRef.current = false
@@ -67,6 +69,11 @@ export function CircuitDrawer({
   }
 
   const handleGenerateAiInsight = async () => {
+    // 生成中关闭抽屉后再打开，按钮仍可能被点到；同一时刻只允许一次生成请求。
+    if (aiGenerateInflightRef.current) return
+    if (aiGenerationState.status === 'loading' && aiGenerationState.circuitId === circuit.circuitId) return
+
+    aiGenerateInflightRef.current = true
     setAiGenerationState({
       circuitId: circuit.circuitId,
       status: 'loading',
@@ -83,6 +90,8 @@ export function CircuitDrawer({
         status: 'error',
         message: resolveAiGenerationErrorMessage(error),
       })
+    } finally {
+      aiGenerateInflightRef.current = false
     }
   }
 

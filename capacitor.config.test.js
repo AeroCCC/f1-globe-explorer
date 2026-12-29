@@ -65,6 +65,11 @@ describe('capacitor iOS and Android skeleton config', () => {
           style: 'DARK',
           backgroundColor: '#050914',
         },
+        SystemBars: {
+          insetsHandling: 'native',
+          initialViewportFitValueHint: 'cover',
+          style: 'DARK',
+        },
       },
     })
   })
@@ -107,6 +112,7 @@ describe('capacitor iOS and Android skeleton config', () => {
     expect(androidVariables).toMatch(/targetSdkVersion\s*=\s*37/)
     expect(androidManifest).toContain('android.permission.VIBRATE')
     expect(androidManifest).toContain('android.permission.INTERNET')
+    expect(androidManifest).toContain('android.permission.ACCESS_NETWORK_STATE')
     expect(androidManifest).not.toMatch(/usesCleartextTraffic\s*=\s*"true"/)
 
     expect(packageJson.scripts['build:ios']).toBe('vite build --mode ios')

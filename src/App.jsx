@@ -1,6 +1,23 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GlobeScene } from './globe/GlobeScene'
-import { initNativeShell, triggerHaptic } from './platform/nativeBridge'
+import { GlobeErrorBoundary } from './globe/GlobeErrorBoundary'
+import { canCreateWebGLContext, resolveGlobeStageMode } from './globe/webglSupport'
+import {
+  applyNativePlatformAttribute,
+  exitNativeApp,
+  initNativeShell,
+  shouldHandleBrandLinkInApp,
+  subscribeAndroidBackButton,
+  subscribeAppVisibility,
+  triggerHaptic,
+} from './platform/nativeBridge'
+import {
+  ANDROID_BACK_EXIT_PROMPT,
+  ANDROID_BACK_EXIT_WINDOW_MS,
+  getAndroidBackButtonAction,
+  shouldClearAndroidExitPrompt,
+} from './platform/androidBackButton'
+import { isPageHidden } from './globe/globeRuntime'
 import { useCircuitTabResources } from './features/app-state/useCircuitTabResources'
 import { useCircuitsResource } from './features/app-state/useCircuitsResource'
 import { useCircuitSearch } from './features/app-state/useCircuitSearch'
@@ -11,6 +28,7 @@ import { getCompareEscapeAction, shouldCollapseDrawerOnCompareOpen } from './fea
 import { CircuitCompareModal } from './features/compare/CircuitCompareModal'
 import { useCircuitCompare } from './features/compare/useCircuitCompare'
 import { CircuitDrawer } from './features/drawer/CircuitDrawer'
+import { CircuitListFallback } from './features/fallback/CircuitListFallback'
 import { CircuitSearchModal } from './features/search/CircuitSearchModal'
 import { BottomStatusBar } from './features/status/BottomStatusBar'
 import './App.css'
@@ -35,6 +53,8 @@ function App() {
     triggerHaptic('light')
     selection.selectCircuit(circuitId)
     globeSelection.focusCircuit(circuitId)
+    // 打开抽屉视为离开根页面，立刻作废「再按一次退出」计时。
+    clearExitPrompt()
   }
 
   const circuitSearch = useCircuitSearch({
@@ -42,12 +62,20 @@ function App() {
     onSelectCircuit: handleSelectCircuit,
   })
   const circuitCompare = useCircuitCompare({ circuits: circuitsResource.circuits })
+  const [globeRenderFailed, setGlobeRenderFailed] = useState(false)
+  const [exitPromptVisible, setExitPromptVisible] = useState(false)
+  const webglAvailable = useMemo(() => canCreateWebGLContext(), [])
+  const globeStageMode = resolveGlobeStageMode({
+    webglAvailable,
+    renderFailed: globeRenderFailed,
+  })
 
   const handleOpenCompare = () => {
     if (shouldCollapseDrawerOnCompareOpen(isMobile)) {
       selection.closeDrawer()
     }
     circuitCompare.openCompare()
+    clearExitPrompt()
   }
 
   const handleLocateCompareCircuit = (circuitId) => {
@@ -61,15 +89,50 @@ function App() {
 
   const searchOpenRef = useRef(circuitSearch.open)
   const compareOpenRef = useRef(circuitCompare.open)
+  const drawerOpenRef = useRef(selection.drawerOpen)
+  const closeSearchRef = useRef(circuitSearch.closeSearch)
   const closeCompareRef = useRef(circuitCompare.closeCompare)
+  const closeDrawerRef = useRef(selection.closeDrawer)
+  const lastRootBackAtRef = useRef(null)
+  const exitPromptTimerRef = useRef(null)
+
+  const clearExitPrompt = useCallback(() => {
+    lastRootBackAtRef.current = null
+    setExitPromptVisible(false)
+    if (exitPromptTimerRef.current) {
+      clearTimeout(exitPromptTimerRef.current)
+      exitPromptTimerRef.current = null
+    }
+  }, [setExitPromptVisible])
+
+  const handleOpenSearch = () => {
+    circuitSearch.openSearch()
+    clearExitPrompt()
+  }
+
+  const handleOpenDrawer = () => {
+    selection.openDrawer()
+    clearExitPrompt()
+  }
 
   useEffect(() => {
     searchOpenRef.current = circuitSearch.open
     compareOpenRef.current = circuitCompare.open
+    drawerOpenRef.current = selection.drawerOpen
+    closeSearchRef.current = circuitSearch.closeSearch
     closeCompareRef.current = circuitCompare.closeCompare
-  }, [circuitCompare.closeCompare, circuitCompare.open, circuitSearch.open])
+    closeDrawerRef.current = selection.closeDrawer
+  }, [
+    circuitCompare.closeCompare,
+    circuitCompare.open,
+    circuitSearch.closeSearch,
+    circuitSearch.open,
+    selection.closeDrawer,
+    selection.drawerOpen,
+  ])
 
   useEffect(() => {
+    applyNativePlatformAttribute()
     // 前端挂载后再初始化原生壳：设置深色状态栏，并主动隐藏启动页，避免 Android 卡在 splash。
     void initNativeShell()
   }, [])
@@ -93,30 +156,112 @@ function App() {
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [])
 
+  useEffect(() => {
+    return subscribeAppVisibility((visibilityState) => {
+      if (
+        shouldClearAndroidExitPrompt({
+          background: isPageHidden(visibilityState),
+        })
+      ) {
+        clearExitPrompt()
+      }
+    })
+  }, [clearExitPrompt])
+
+  useEffect(() => {
+    // 仅 Android 注册单个 backButton；handler 通过 ref 读取最新界面状态，避免闭包过期。
+    return subscribeAndroidBackButton(() => {
+      const action = getAndroidBackButtonAction({
+        searchOpen: searchOpenRef.current,
+        compareOpen: compareOpenRef.current,
+        drawerOpen: drawerOpenRef.current,
+        lastRootBackAt: lastRootBackAtRef.current,
+        now: Date.now(),
+      })
+
+      if (action.clearExitPrompt) {
+        clearExitPrompt()
+      }
+
+      if (action.type === 'close-search') {
+        closeSearchRef.current()
+        return
+      }
+
+      if (action.type === 'close-compare') {
+        closeCompareRef.current()
+        return
+      }
+
+      if (action.type === 'close-drawer') {
+        closeDrawerRef.current()
+        return
+      }
+
+      if (action.type === 'exit-app') {
+        void exitNativeApp()
+        return
+      }
+
+      lastRootBackAtRef.current = Date.now()
+      setExitPromptVisible(true)
+      exitPromptTimerRef.current = setTimeout(() => {
+        lastRootBackAtRef.current = null
+        setExitPromptVisible(false)
+        exitPromptTimerRef.current = null
+      }, ANDROID_BACK_EXIT_WINDOW_MS)
+    })
+  }, [clearExitPrompt])
+
+  const handleBrandClick = (event) => {
+    // Web / iOS 继续走 href="/"；Android 本地源 https://localhost 拦截点击，避免整页刷新丢状态。
+    if (!shouldHandleBrandLinkInApp()) return
+    event.preventDefault()
+    circuitSearch.closeSearch()
+    circuitCompare.closeCompare()
+    selection.closeDrawer()
+    globeSelection.resetToInitialView()
+    clearExitPrompt()
+  }
+
+  const globeFallback = (
+    <CircuitListFallback
+      circuits={circuitsResource.circuits}
+      selectedCircuitId={selection.selectedCircuitId}
+      onSelectCircuit={handleSelectCircuit}
+    />
+  )
+
   return (
     <main className="appShell">
       <header className="brandRail" aria-label="F1 全球赛道探索器">
-        <a className="brand" href="/" aria-label="F1 全球赛道探索器首页">
+        <a className="brand" href="/" aria-label="F1 全球赛道探索器首页" onClick={handleBrandClick}>
           <span className="brandMark" aria-hidden="true" />
           <span>F1 全球赛道探索器</span>
         </a>
-        <button className="brandSearchButton" type="button" onClick={circuitSearch.openSearch}>
+        <button className="brandSearchButton" type="button" onClick={handleOpenSearch}>
           搜索
         </button>
       </header>
 
       <section className="globeStage" aria-label="可交互 3D 地球">
-        <GlobeScene
-          circuits={circuitsResource.circuits}
-          selectedCircuitId={selection.selectedCircuitId}
-          focusedCircuitId={globeSelection.focusedCircuitId}
-          hoveredCircuitId={globeSelection.hoveredCircuitId}
-          compareCircuitIds={circuitCompare.compareIds}
-          suppressTooltips={circuitCompare.open || circuitSearch.open}
-          onHoverCircuit={globeSelection.setHoveredCircuitId}
-          onSelectCircuit={handleSelectCircuit}
-          onUserControlGlobe={globeSelection.releaseFocusForUserControl}
-        />
+        {globeStageMode === 'webgl' ? (
+          <GlobeErrorBoundary fallback={globeFallback} onError={() => setGlobeRenderFailed(true)}>
+            <GlobeScene
+              circuits={circuitsResource.circuits}
+              selectedCircuitId={selection.selectedCircuitId}
+              focusedCircuitId={globeSelection.focusedCircuitId}
+              hoveredCircuitId={globeSelection.hoveredCircuitId}
+              compareCircuitIds={circuitCompare.compareIds}
+              suppressTooltips={circuitCompare.open || circuitSearch.open}
+              onHoverCircuit={globeSelection.setHoveredCircuitId}
+              onSelectCircuit={handleSelectCircuit}
+              onUserControlGlobe={globeSelection.releaseFocusForUserControl}
+            />
+          </GlobeErrorBoundary>
+        ) : (
+          globeFallback
+        )}
       </section>
 
       <CircuitDrawer
@@ -171,10 +316,16 @@ function App() {
         dataSource={circuitsResource.statusSnapshot.dataSource}
         connectionStatus={circuitsResource.statusSnapshot.connectionStatus}
         drawerOpen={selection.drawerOpen}
-        onSelectedClick={selection.openDrawer}
-        onSearchClick={circuitSearch.openSearch}
+        onSelectedClick={handleOpenDrawer}
+        onSearchClick={handleOpenSearch}
         searchShortcutLabel={circuitSearch.shortcutLabel}
       />
+
+      {exitPromptVisible ? (
+        <div className="androidExitPrompt" role="status" aria-live="polite">
+          {ANDROID_BACK_EXIT_PROMPT}
+        </div>
+      ) : null}
     </main>
   )
 }

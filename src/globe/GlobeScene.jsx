@@ -18,6 +18,7 @@ import {
   readDocumentVisibility,
 } from './globeRuntime'
 import { subscribeAppVisibility } from '../platform/nativeBridge'
+import { getCanvasFrameloop } from '../platform/appVisibility'
 import { isMobileViewport, useViewportMode } from '../features/app-state/useViewportMode'
 import { GlobeMarker } from './GlobeMarker'
 import { getFocusedGlobeRotation } from './geo'
@@ -298,6 +299,8 @@ export function GlobeScene({
         camera={camera}
         dpr={renderProfile.dpr}
         gl={{ antialias: true, alpha: true }}
+        // 后台把 frameloop 切到 never，真正停掉 R3F 循环；回前台再恢复 always。
+        frameloop={getCanvasFrameloop(animationsPaused)}
         onCreated={handleCanvasCreated}
       >
         <color attach="background" args={['#050914']} />
