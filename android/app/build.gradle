@@ -7,14 +7,143 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// 读取第一个非空白字符串；空白值视为未配置，避免空环境变量覆盖后续来源。
+def firstNonBlank = { List candidates ->
+    for (candidate in candidates) {
+        if (candidate == null) {
+            continue
+        }
+        def text = candidate.toString().trim()
+        if (text != '') {
+            return text
+        }
+    }
+    return null
+}
+
+// 显式传入空串时直接失败，禁止静默回落到默认 versionCode=1。
+if (hasProperty('versionCode')) {
+    def explicitVersionCode = findProperty('versionCode')
+    if (explicitVersionCode == null || explicitVersionCode.toString().trim() == '') {
+        throw new GradleException('显式传入的 versionCode 不能为空，请提供正整数，例如 -PversionCode=2')
+    }
+}
+def envVersionCode = System.getenv('ANDROID_VERSION_CODE')
+if (envVersionCode != null && envVersionCode.trim() == '') {
+    throw new GradleException('环境变量 ANDROID_VERSION_CODE 已设置但为空，请提供正整数或取消该变量')
+}
+
+// versionName 默认 1.0.0；Gradle -PversionName 优先于环境变量 ANDROID_VERSION_NAME。
+def resolvedVersionName = firstNonBlank([
+    findProperty('versionName'),
+    System.getenv('ANDROID_VERSION_NAME'),
+    '1.0.0',
+])
+
+// versionCode 默认 1；Gradle -PversionCode 优先于环境变量 ANDROID_VERSION_CODE。
+def resolvedVersionCodeRaw = firstNonBlank([
+    findProperty('versionCode'),
+    System.getenv('ANDROID_VERSION_CODE'),
+    '1',
+])
+
+// versionCode 必须为正整数，非法值在配置阶段直接失败，避免打出无法升级的包。
+if (!(resolvedVersionCodeRaw ==~ /^[1-9][0-9]*$/)) {
+    throw new GradleException("versionCode 必须为正整数，当前值非法：${resolvedVersionCodeRaw}")
+}
+def resolvedVersionCode = resolvedVersionCodeRaw.toInteger()
+
+// 本地签名文件位于 android/keystore.properties，已被 gitignore，禁止入库。
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { stream ->
+        keystoreProperties.load(stream)
+    }
+}
+
+// 签名字段读取顺序：环境变量优先，其次 keystore.properties。日志中绝不打印这些值。
+def releaseStorePath = firstNonBlank([
+    System.getenv('ANDROID_KEYSTORE_PATH'),
+    keystoreProperties.getProperty('ANDROID_KEYSTORE_PATH'),
+    keystoreProperties.getProperty('storeFile'),
+])
+def releaseStorePassword = firstNonBlank([
+    System.getenv('ANDROID_KEYSTORE_PASSWORD'),
+    keystoreProperties.getProperty('ANDROID_KEYSTORE_PASSWORD'),
+    keystoreProperties.getProperty('storePassword'),
+])
+def releaseKeyAlias = firstNonBlank([
+    System.getenv('ANDROID_KEY_ALIAS'),
+    keystoreProperties.getProperty('ANDROID_KEY_ALIAS'),
+    keystoreProperties.getProperty('keyAlias'),
+])
+def releaseKeyPassword = firstNonBlank([
+    System.getenv('ANDROID_KEY_PASSWORD'),
+    keystoreProperties.getProperty('ANDROID_KEY_PASSWORD'),
+    keystoreProperties.getProperty('keyPassword'),
+])
+
+// 将相对路径解析为绝对文件：先相对 android/，再相对 android/app/。
+def resolveKeystoreFile = { String storePath ->
+    if (storePath == null) {
+        return null
+    }
+    def candidate = new File(storePath)
+    if (candidate.isAbsolute()) {
+        return candidate
+    }
+    def fromAndroidRoot = rootProject.file(storePath)
+    if (fromAndroidRoot.exists()) {
+        return fromAndroidRoot
+    }
+    return file(storePath)
+}
+
+def releaseKeystoreFile = resolveKeystoreFile(releaseStorePath)
+def releaseSigningReady = releaseStorePath != null
+    && releaseStorePassword != null
+    && releaseKeyAlias != null
+    && releaseKeyPassword != null
+    && releaseKeystoreFile != null
+    && releaseKeystoreFile.exists()
+
+// 根据真实任务图判断是否会产出或签名 Release 包，避免 assemble / build / bundle 绕过 startParameter 检查。
+// 覆盖 :app:packageRelease、:app:packageReleaseBundle、:app:signReleaseBundle 以及 assembleRelease / bundleRelease / installRelease。
+def isReleasePackagingGraphTask = { task ->
+    def taskName = task.name.toLowerCase()
+    def isReleaseNamed = taskName.contains('release')
+    if (!isReleaseNamed) {
+        return false
+    }
+    return taskName.startsWith('package')
+        || taskName.startsWith('sign')
+        || taskName.startsWith('assemble')
+        || taskName.startsWith('bundle')
+        || taskName.startsWith('install')
+}
+
+gradle.taskGraph.whenReady { graph ->
+    def releasePackagingInGraph = graph.allTasks.any { task ->
+        isReleasePackagingGraphTask(task)
+    }
+    if (releasePackagingInGraph && !releaseSigningReady) {
+        // 严禁静默回退 Debug 签名，也绝不产出未签名 Release 包。assembleDebug 不会进入该分支。
+        throw new GradleException(
+            'Release 打包缺少完整签名配置（环境变量 ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD，或本地 android/keystore.properties），或指定的 keystore 文件不存在。禁止回退 Debug 签名，已终止构建。'
+        )
+    }
+}
+
 android {
     namespace = "com.aeroccc.gpglobe"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.aeroccc.gpglobe"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,10 +151,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            // 仅在四要素齐全且 keystore 文件存在时写入 Release 签名，避免 Debug 构建被密钥缺失拖垮。
+            if (releaseSigningReady) {
+                storeFile releaseKeystoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (releaseSigningReady) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
