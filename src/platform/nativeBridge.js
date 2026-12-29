@@ -93,27 +93,21 @@ function readNativePlatform(runtime) {
   }
 }
 
-function readAndroidOsMajorVersion(runtime) {
-  const userAgent = String(runtime.navigator?.userAgent ?? '')
-  const match = userAgent.match(/Android\s+(\d+)/i)
-  if (!match) return null
-
-  const major = Number(match[1])
-  return Number.isFinite(major) ? major : null
-}
-
-// Android 15+ 强制 edge-to-edge，StatusBar.setBackgroundColor 不可用；解析不到版本时仍尝试调用，失败由外层吞掉。
-function shouldSkipStatusBarBackgroundColor(runtime) {
-  if (readNativePlatform(runtime) !== 'android') return false
-  const androidMajor = readAndroidOsMajorVersion(runtime)
-  return androidMajor != null && androidMajor >= 15
+// 返回原生壳平台名；非 ios / android 或桥不可用时返回 null，供渲染档与原生初始化共用。
+export function getNativeShellPlatform(overrides) {
+  const runtime = resolveRuntime(overrides)
+  const platform = readNativePlatform(runtime)
+  return platform != null && NATIVE_SHELL_PLATFORMS.has(platform) ? platform : null
 }
 
 // 通用原生壳判断：仅 Capacitor 原生环境且平台为 ios / android。Web 浏览器（含窄屏移动端）一律返回 false。
 export function isNativeShell(overrides) {
-  const runtime = resolveRuntime(overrides)
-  const platform = readNativePlatform(runtime)
-  return platform != null && NATIVE_SHELL_PLATFORMS.has(platform)
+  return getNativeShellPlatform(overrides) != null
+}
+
+// Android 全版本跳过 StatusBar.setBackgroundColor：targetSdk 37 下 edge-to-edge 为常态，且新 WebView UA 会缩成 Android 10; K，不能再靠 UA 判断版本。
+function shouldSkipStatusBarBackgroundColor(runtime) {
+  return readNativePlatform(runtime) === 'android'
 }
 
 export function isNativeIos(overrides) {
@@ -135,7 +129,7 @@ export async function initNativeShell(overrides) {
 
   if (!shouldSkipStatusBarBackgroundColor(runtime)) {
     try {
-      // iOS 上 setBackgroundColor 可能不可用；Android 14 及以下仍可设置底色。失败时静默跳过。
+      // 仅 iOS 尝试设置状态栏底色；失败时静默跳过，继续隐藏启动页。
       await runtime.StatusBar.setBackgroundColor?.({ color: NATIVE_SHELL_BACKGROUND })
     } catch {
       // 背景色不受支持时继续使用系统默认状态栏底色。

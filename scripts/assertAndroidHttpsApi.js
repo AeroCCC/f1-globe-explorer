@@ -1,38 +1,14 @@
-import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { loadEnv } from 'vite'
 
-const ENV_LINE_PATTERN = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/
+const HTTPS_ABSOLUTE_PREFIX = /^https:\/\//i
 
-function stripEnvValue(rawValue) {
-  const trimmed = String(rawValue ?? '').trim()
-  if (
-    (trimmed.startsWith('"') && trimmed.endsWith('"'))
-    || (trimmed.startsWith("'") && trimmed.endsWith("'"))
-  ) {
-    return trimmed.slice(1, -1)
-  }
-
-  return trimmed
-}
-
-export function parseEnvFileText(envFileText) {
-  const parsed = {}
-
-  for (const line of String(envFileText ?? '').split(/\r?\n/)) {
-    if (line.trim() === '' || line.trim().startsWith('#')) continue
-    const match = line.match(ENV_LINE_PATTERN)
-    if (!match) continue
-    parsed[match[1]] = stripEnvValue(match[2])
-  }
-
-  return parsed
-}
-
-// 构建前校验：Android 包必须打进非空绝对 https:// API 地址，拒绝空值、http:// 与相对路径。
+// 构建前校验：Android 包必须打进非空绝对 https:// API 地址。
+// 先做前缀检查，避免 WHATWG URL 把 https:/example.com、https:example.com 也解析成合法 https。
 export function assertAndroidHttpsApiBaseUrl(rawValue) {
   const value = String(rawValue ?? '').trim()
-  if (value === '') {
+  if (value === '' || !HTTPS_ABSOLUTE_PREFIX.test(value)) {
     throw new Error('Android 构建要求 VITE_API_BASE_URL 为非空绝对 https:// 地址')
   }
 
@@ -50,33 +26,16 @@ export function assertAndroidHttpsApiBaseUrl(rawValue) {
   return value
 }
 
+// 与 vite build --mode android 使用同一套 loadEnv，覆盖 .env.android.local、空进程变量和 BOM。
 export function readAndroidApiBaseUrl({
-  env = process.env,
-  envFileText,
+  envDir = process.cwd(),
 } = {}) {
-  const processValue = env?.VITE_API_BASE_URL
-  if (typeof processValue === 'string' && processValue.trim() !== '') {
-    return processValue.trim()
-  }
-
-  const fileValues = parseEnvFileText(envFileText)
-  return fileValues.VITE_API_BASE_URL
-}
-
-function readDefaultEnvFileText() {
-  try {
-    return readFileSync(resolve(process.cwd(), '.env.android'), 'utf8')
-  } catch {
-    return ''
-  }
+  const env = loadEnv('android', envDir, 'VITE_')
+  return env.VITE_API_BASE_URL
 }
 
 export function runAndroidHttpsApiAssert(options = {}) {
-  const apiBaseUrl = readAndroidApiBaseUrl({
-    env: options.env ?? process.env,
-    envFileText: options.envFileText ?? readDefaultEnvFileText(),
-  })
-  return assertAndroidHttpsApiBaseUrl(apiBaseUrl)
+  return assertAndroidHttpsApiBaseUrl(readAndroidApiBaseUrl(options))
 }
 
 const isDirectRun = process.argv[1] != null

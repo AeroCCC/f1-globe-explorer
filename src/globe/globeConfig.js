@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core'
+import { getNativeShellPlatform } from '../platform/nativeBridge'
 
 export const globeConfig = {
   camera: {
@@ -127,26 +127,19 @@ function isNativeMobileRenderPlatform(platform) {
   return NATIVE_MOBILE_RENDER_PLATFORMS.has(normalizePlatform(platform))
 }
 
-function readCapacitorRuntime(capacitor) {
-  if (capacitor) return capacitor
-  return Capacitor
-}
-
-// 运行时平台：原生壳优先采用 Capacitor 平台；Web 浏览器即使是窄屏也不得被识别成 ios / android。
+// 运行时平台：复用 nativeBridge 的原生壳判断；Web 浏览器即使是窄屏也不得被识别成 ios / android。
 export function resolveGlobeRenderPlatform({
   envPlatform = import.meta.env?.VITE_PLATFORM,
   capacitor,
 } = {}) {
   try {
-    const runtime = readCapacitorRuntime(capacitor)
-    if (runtime?.isNativePlatform?.()) {
-      const runtimePlatform = normalizePlatform(runtime.getPlatform?.())
-      if (isNativeMobileRenderPlatform(runtimePlatform)) {
-        return runtimePlatform
-      }
+    // nativeBridge 不依赖 globeConfig，这里复用公共平台判断不会形成循环引用。
+    const nativePlatform = getNativeShellPlatform(capacitor ? { Capacitor: capacitor } : undefined)
+    if (nativePlatform) {
+      return nativePlatform
     }
   } catch {
-    // Capacitor 桥不可用时回落到构建期 VITE_PLATFORM，避免渲染档判断抛错。
+    // 原生桥不可用时回落到构建期 VITE_PLATFORM，避免渲染档判断抛错。
   }
 
   const normalizedEnvPlatform = normalizePlatform(envPlatform)

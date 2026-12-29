@@ -6,6 +6,7 @@ import {
   buildCompareSharePayload,
   canShareContent,
   initNativeShell,
+  getNativeShellPlatform,
   isNativeIos,
   isNativeShell,
   resolveShareSiteUrl,
@@ -125,6 +126,9 @@ describe('isNativeShell', () => {
   it('is true for native iOS and native Android shells', () => {
     expect(isNativeShell(createNativeRuntime())).toBe(true)
     expect(isNativeShell(createAndroidRuntime())).toBe(true)
+    expect(getNativeShellPlatform(createNativeRuntime())).toBe('ios')
+    expect(getNativeShellPlatform(createAndroidRuntime())).toBe('android')
+    expect(getNativeShellPlatform(createWebRuntime())).toBeNull()
   })
 
   it('stays false for web browsers, including narrow mobile browsers', () => {
@@ -172,19 +176,19 @@ describe('initNativeShell', () => {
     expect(runtime.SplashScreen.hide).toHaveBeenCalledTimes(1)
   })
 
-  it('hides the splash screen on native Android and sets the status bar background below Android 15', async () => {
+  it('hides the splash screen on native Android and skips StatusBar.setBackgroundColor', async () => {
     const runtime = createAndroidRuntime()
     await expect(initNativeShell(runtime)).resolves.toBe(true)
     expect(runtime.StatusBar.setStyle).toHaveBeenCalledWith({ style: 'DARK' })
-    expect(runtime.StatusBar.setBackgroundColor).toHaveBeenCalledWith({ color: '#050914' })
+    expect(runtime.StatusBar.setBackgroundColor).not.toHaveBeenCalled()
     expect(runtime.SplashScreen.hide).toHaveBeenCalledTimes(1)
   })
 
-  it('skips StatusBar.setBackgroundColor on Android 15+ but still hides the splash screen', async () => {
+  it('still skips StatusBar.setBackgroundColor when the Android WebView UA is reduced', async () => {
     const runtime = createAndroidRuntime({
       navigator: {
         userAgent:
-          'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+          'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
       },
     })
     await expect(initNativeShell(runtime)).resolves.toBe(true)

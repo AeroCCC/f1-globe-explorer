@@ -1,8 +1,30 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   assertAndroidHttpsApiBaseUrl,
   readAndroidApiBaseUrl,
+  runAndroidHttpsApiAssert,
 } from './assertAndroidHttpsApi.js'
+
+const ORIGINAL_VITE_API_BASE_URL = process.env.VITE_API_BASE_URL
+
+afterEach(() => {
+  if (ORIGINAL_VITE_API_BASE_URL === undefined) {
+    delete process.env.VITE_API_BASE_URL
+  } else {
+    process.env.VITE_API_BASE_URL = ORIGINAL_VITE_API_BASE_URL
+  }
+})
+
+function createAndroidEnvDir(files) {
+  const envDir = mkdtempSync(join(tmpdir(), 'android-https-api-'))
+  for (const [name, contents] of Object.entries(files)) {
+    writeFileSync(join(envDir, name), contents)
+  }
+  return envDir
+}
 
 describe('assertAndroidHttpsApiBaseUrl', () => {
   it('accepts a non-empty absolute https URL', () => {
@@ -20,24 +42,41 @@ describe('assertAndroidHttpsApiBaseUrl', () => {
     expect(() => assertAndroidHttpsApiBaseUrl('/api')).toThrow(/https/i)
     expect(() => assertAndroidHttpsApiBaseUrl('f1-globe-zeta.vercel.app')).toThrow(/https/i)
   })
+
+  it('rejects https URLs missing the double slash even if WHATWG URL would accept them', () => {
+    expect(() => assertAndroidHttpsApiBaseUrl('https:/example.com')).toThrow(/https/i)
+    expect(() => assertAndroidHttpsApiBaseUrl('https:example.com')).toThrow(/https/i)
+  })
 })
 
 describe('readAndroidApiBaseUrl', () => {
-  it('prefers process env over .env.android contents', () => {
-    expect(
-      readAndroidApiBaseUrl({
-        env: { VITE_API_BASE_URL: 'https://from-process.example' },
-        envFileText: 'VITE_API_BASE_URL=https://from-file.example\n',
-      }),
-    ).toBe('https://from-process.example')
+  it('reads the Vite android-mode value from .env.android', () => {
+    delete process.env.VITE_API_BASE_URL
+    const envDir = createAndroidEnvDir({
+      '.env.android': 'VITE_PLATFORM=android\nVITE_API_BASE_URL=https://f1-globe-zeta.vercel.app\n',
+    })
+
+    expect(readAndroidApiBaseUrl({ envDir })).toBe('https://f1-globe-zeta.vercel.app')
   })
 
-  it('reads VITE_API_BASE_URL from .env.android when process env is empty', () => {
-    expect(
-      readAndroidApiBaseUrl({
-        env: {},
-        envFileText: 'VITE_PLATFORM=android\nVITE_API_BASE_URL=https://f1-globe-zeta.vercel.app\n',
-      }),
-    ).toBe('https://f1-globe-zeta.vercel.app')
+  it('does not fall back to .env.android when the process env value is an empty string', () => {
+    process.env.VITE_API_BASE_URL = ''
+    const envDir = createAndroidEnvDir({
+      '.env.android': 'VITE_API_BASE_URL=https://f1-globe-zeta.vercel.app\n',
+    })
+
+    expect(readAndroidApiBaseUrl({ envDir })).toBe('')
+    expect(() => runAndroidHttpsApiAssert({ envDir })).toThrow(/https/i)
+  })
+
+  it('honors .env.android.local overriding the API base to http and then rejects it', () => {
+    delete process.env.VITE_API_BASE_URL
+    const envDir = createAndroidEnvDir({
+      '.env.android': 'VITE_API_BASE_URL=https://f1-globe-zeta.vercel.app\n',
+      '.env.android.local': 'VITE_API_BASE_URL=http://override.example\n',
+    })
+
+    expect(readAndroidApiBaseUrl({ envDir })).toBe('http://override.example')
+    expect(() => runAndroidHttpsApiAssert({ envDir })).toThrow(/https/i)
   })
 })

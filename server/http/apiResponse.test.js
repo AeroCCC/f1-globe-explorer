@@ -127,6 +127,27 @@ describe('API CORS and OPTIONS preflight', () => {
     expect(httpLookalike.headers['Access-Control-Allow-Origin']).toBeUndefined()
   })
 
+  it('rejects the Android localhost origin when a non-default port is present', async () => {
+    const res = await callRoute({ origin: 'https://localhost:8080' })
+
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['Access-Control-Allow-Origin']).toBeUndefined()
+    expect(res.headers.Vary).toBe('Origin')
+  })
+
+  it('does not set Access-Control-Allow-Origin for OPTIONS preflight from a lookalike localhost origin', async () => {
+    const res = await callRoute({
+      method: 'OPTIONS',
+      origin: 'https://localhost.evil.example',
+      allowedMethods: ['GET'],
+    })
+
+    expect(res.statusCode).toBe(204)
+    expect(res.ended).toBe(true)
+    expect(res.headers['Access-Control-Allow-Origin']).toBeUndefined()
+    expect(res.headers.Vary).toBe('Origin')
+  })
+
   it('appends extra allowed origins from CORS_ALLOWED_ORIGINS after trimming empty items', async () => {
     process.env.CORS_ALLOWED_ORIGINS = ' https://preview.example , ,https://ios.example '
 
