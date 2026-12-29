@@ -1,9 +1,113 @@
+import { Buffer } from 'node:buffer'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { describe, expect, it } from 'vitest'
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256)
+  for (let index = 0; index < 256; index += 1) {
+    let crc = index
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc & 1) === 1 ? (0xedb88320 ^ (crc >>> 1)) : (crc >>> 1)
+    }
+    table[index] = crc >>> 0
+  }
+  return table
+})()
+
+// 纯 Node 计算 ZIP STORE 所需 CRC32，避免依赖系统 zip CLI。
+function crc32(buffer) {
+  let crc = 0xffffffff
+  for (const byte of buffer) {
+    crc = CRC32_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8)
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
+
+function dosDateTime(date = new Date()) {
+  const dosTime = ((date.getHours() & 0x1f) << 11)
+    | ((date.getMinutes() & 0x3f) << 5)
+    | (Math.floor(date.getSeconds() / 2) & 0x1f)
+  const dosDate = (((date.getFullYear() - 1980) & 0x7f) << 9)
+    | (((date.getMonth() + 1) & 0xf) << 5)
+    | (date.getDate() & 0x1f)
+  return { dosTime, dosDate }
+}
+
+// 构造最小标准 ZIP（STORE method 0），生成的 .apk 可被 unzip 解压。
+function writeStoreZip(zipPath, files) {
+  const { dosTime, dosDate } = dosDateTime()
+  const localParts = []
+  const centralParts = []
+  let offset = 0
+
+  for (const file of files) {
+    const nameBuffer = Buffer.from(file.name, 'utf8')
+    const dataBuffer = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data)
+    const checksum = crc32(dataBuffer)
+    const localHeader = Buffer.alloc(30)
+    localHeader.writeUInt32LE(0x04034b50, 0)
+    localHeader.writeUInt16LE(20, 4)
+    localHeader.writeUInt16LE(0, 6)
+    localHeader.writeUInt16LE(0, 8)
+    localHeader.writeUInt16LE(dosTime, 10)
+    localHeader.writeUInt16LE(dosDate, 12)
+    localHeader.writeUInt32LE(checksum, 14)
+    localHeader.writeUInt32LE(dataBuffer.length, 18)
+    localHeader.writeUInt32LE(dataBuffer.length, 22)
+    localHeader.writeUInt16LE(nameBuffer.length, 26)
+    localHeader.writeUInt16LE(0, 28)
+
+    const centralHeader = Buffer.alloc(46)
+    centralHeader.writeUInt32LE(0x02014b50, 0)
+    centralHeader.writeUInt16LE(20, 4)
+    centralHeader.writeUInt16LE(20, 6)
+    centralHeader.writeUInt16LE(0, 8)
+    centralHeader.writeUInt16LE(0, 10)
+    centralHeader.writeUInt16LE(dosTime, 12)
+    centralHeader.writeUInt16LE(dosDate, 14)
+    centralHeader.writeUInt32LE(checksum, 16)
+    centralHeader.writeUInt32LE(dataBuffer.length, 20)
+    centralHeader.writeUInt32LE(dataBuffer.length, 24)
+    centralHeader.writeUInt16LE(nameBuffer.length, 28)
+    centralHeader.writeUInt16LE(0, 30)
+    centralHeader.writeUInt16LE(0, 32)
+    centralHeader.writeUInt16LE(0, 34)
+    centralHeader.writeUInt16LE(0, 36)
+    centralHeader.writeUInt32LE(0, 38)
+    centralHeader.writeUInt32LE(offset, 42)
+
+    localParts.push(localHeader, nameBuffer, dataBuffer)
+    centralParts.push(centralHeader, nameBuffer)
+    offset += localHeader.length + nameBuffer.length + dataBuffer.length
+  }
+
+  const centralDirectory = Buffer.concat(centralParts)
+  const endRecord = Buffer.alloc(22)
+  endRecord.writeUInt32LE(0x06054b50, 0)
+  endRecord.writeUInt16LE(0, 4)
+  endRecord.writeUInt16LE(0, 6)
+  endRecord.writeUInt16LE(files.length, 8)
+  endRecord.writeUInt16LE(files.length, 10)
+  endRecord.writeUInt32LE(centralDirectory.length, 12)
+  endRecord.writeUInt32LE(offset, 16)
+  endRecord.writeUInt16LE(0, 20)
+
+  writeFileSync(zipPath, Buffer.concat([...localParts, centralDirectory, endRecord]))
+}
+
+function commandAvailable(command, args) {
+  const result = spawnSync(command, args, { encoding: 'utf8' })
+  return result.status === 0
+}
+
+// Linux / GitHub Actions 必须实跑脚本；仅 Windows 在 bash/unzip 不可用时跳过，避免误挂。
+const isWin32 = process.platform === 'win32'
+const bashAvailable = !isWin32 || commandAvailable('bash', ['-lc', 'exit 0'])
+const unzipAvailable = !isWin32 || commandAvailable('unzip', ['-v'])
 
 // 读取仓库根目录相对路径，供 A3 签名、CI 与文档做静态校验。
 function readRepoFile(relativePath) {
@@ -246,8 +350,9 @@ describe('Android A3 release signing, Linux CI, and packaging guide', () => {
     expect(androidGuide).toMatch(/未备案|不公开扩散/)
   })
 
-  it('runs the APK permission script against a mock aapt2 and rejects sdk-23 sensitive permissions', () => {
+  it.skipIf(isWin32 && !bashAvailable)('runs the APK permission script against a mock aapt2 and rejects sdk-23 sensitive permissions', () => {
     const workDir = mkdtempSync(join(tmpdir(), 'android-apk-assert-'))
+    try {
     const apkPath = join(workDir, 'app-debug.apk')
     const fakeAapt2 = join(workDir, 'aapt2')
     writeFileSync(apkPath, 'fake-apk')
@@ -303,21 +408,20 @@ uses-permission-sdk-23: name='android.permission.ACCESS_FINE_LOCATION'`)
     // uses-permission-sdk-23 中的定位权限必须被同一白名单拦截。
     expect(blocked.status).not.toBe(0)
     expect(`${blocked.stdout}\n${blocked.stderr}`).toMatch(/ACCESS_FINE_LOCATION|未授权权限|白名单/)
+    } finally {
+      rmSync(workDir, { recursive: true, force: true })
+    }
   })
 
-  it('runs the HTTPS API script and does not pass on a same-origin share URL alone', () => {
+  it.skipIf(isWin32 && (!bashAvailable || !unzipAvailable))('runs the HTTPS API script and does not pass on a same-origin share URL alone', () => {
     const workDir = mkdtempSync(join(tmpdir(), 'android-https-assert-'))
-    const assetsDir = join(workDir, 'assets', 'public', 'assets')
-    mkdirSync(assetsDir, { recursive: true })
-
+    try {
     const packApk = (name, contents) => {
-      writeFileSync(join(assetsDir, 'index.js'), contents)
       const apkPath = join(workDir, name)
-      const packed = spawnSync('zip', ['-qr', apkPath, 'assets'], {
-        cwd: workDir,
-        encoding: 'utf8',
-      })
-      expect(packed.status).toBe(0)
+      // 纯 Node 写入 STORE ZIP，不调用系统 zip 命令。
+      writeStoreZip(apkPath, [
+        { name: 'assets/public/assets/index.js', data: contents },
+      ])
       return apkPath
     }
 
@@ -352,5 +456,8 @@ uses-permission-sdk-23: name='android.permission.ACCESS_FINE_LOCATION'`)
     )
     const httpResult = runHttpsAssert(httpApk)
     expect(httpResult.status).not.toBe(0)
+    } finally {
+      rmSync(workDir, { recursive: true, force: true })
+    }
   })
 })
