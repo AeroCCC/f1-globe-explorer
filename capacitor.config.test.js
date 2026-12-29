@@ -3,6 +3,15 @@ import { describe, expect, it } from 'vitest'
 
 const capacitorConfig = JSON.parse(readFileSync(new URL('./capacitor.config.json', import.meta.url), 'utf8'))
 const envIos = readFileSync(new URL('./.env.ios', import.meta.url), 'utf8')
+const envAndroid = readFileSync(new URL('./.env.android', import.meta.url), 'utf8')
+const androidManifest = readFileSync(new URL('./android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8')
+const androidVariables = readFileSync(new URL('./android/variables.gradle', import.meta.url), 'utf8')
+const androidAppGradle = readFileSync(new URL('./android/app/build.gradle', import.meta.url), 'utf8')
+const rootGitignore = readFileSync(new URL('./.gitignore', import.meta.url), 'utf8')
+const androidGitignore = readFileSync(new URL('./android/.gitignore', import.meta.url), 'utf8')
+const vercelIgnore = readFileSync(new URL('./.vercelignore', import.meta.url), 'utf8')
+const eslintConfig = readFileSync(new URL('./eslint.config.js', import.meta.url), 'utf8')
+const vitestConfig = readFileSync(new URL('./vitest.config.js', import.meta.url), 'utf8')
 const infoPlist = readFileSync(new URL('./ios/App/App/Info.plist', import.meta.url), 'utf8')
 const zhHansStrings = readFileSync(new URL('./ios/App/App/zh-Hans.lproj/InfoPlist.strings', import.meta.url), 'utf8')
 const enStrings = readFileSync(new URL('./ios/App/App/en.lproj/InfoPlist.strings', import.meta.url), 'utf8')
@@ -30,7 +39,7 @@ function plistHasEmptyArray(plistText, key) {
     || new RegExp(`<key>${key}</key>\\s*<array>\\s*</array>`).test(plistText)
 }
 
-describe('capacitor iOS skeleton config', () => {
+describe('capacitor iOS and Android skeleton config', () => {
   it('locks Capacitor identity, webDir, iOS scheme, and native chrome', () => {
     expect(capacitorConfig).toMatchObject({
       appId: 'com.aeroccc.gpglobe',
@@ -38,9 +47,13 @@ describe('capacitor iOS skeleton config', () => {
       webDir: 'dist',
       server: {
         iosScheme: 'capacitor',
+        androidScheme: 'https',
       },
       ios: {
         contentInset: 'never',
+        backgroundColor: '#050914',
+      },
+      android: {
         backgroundColor: '#050914',
       },
       plugins: {
@@ -63,6 +76,7 @@ describe('capacitor iOS skeleton config', () => {
     expect(packageJson.dependencies['@capacitor/share']).toMatch(/^\^9\./)
     expect(packageJson.dependencies['@capacitor/app']).toMatch(/^\^9\./)
     expect(packageJson.dependencies['@capacitor/network']).toMatch(/^\^9\./)
+    expect(packageJson.dependencies['@capacitor/android']).toMatch(/^\^9\./)
     expect(packageJson.dependencies['@capacitor/preferences']).toBeUndefined()
   })
 
@@ -72,6 +86,44 @@ describe('capacitor iOS skeleton config', () => {
     expect(envIos).not.toMatch(/DATABASE_URL=/)
     expect(envIos).not.toMatch(/DEEPSEEK_API_KEY=/)
     expect(envIos).not.toMatch(/sk-/)
+  })
+
+  it('locks Android https scheme, package id, SDK levels, VIBRATE, and ignores', () => {
+    expect(capacitorConfig.server.androidScheme).toBe('https')
+    expect(capacitorConfig.server.url).toBeUndefined()
+    expect(capacitorConfig.server.cleartext).toBeUndefined()
+    expect(capacitorConfig.android.allowMixedContent).toBeUndefined()
+    expect(capacitorConfig.android.backgroundColor).toBe('#050914')
+
+    expect(envAndroid).toContain('VITE_API_BASE_URL=https://f1-globe-zeta.vercel.app')
+    expect(envAndroid).toContain('VITE_PLATFORM=android')
+    expect(envAndroid).toContain('VITE_SHARE_SITE_URL=https://f1-globe-zeta.vercel.app')
+    expect(envAndroid).not.toMatch(/DATABASE_URL=/)
+    expect(envAndroid).not.toMatch(/DEEPSEEK_API_KEY=/)
+
+    expect(androidAppGradle).toContain('applicationId "com.aeroccc.gpglobe"')
+    expect(androidVariables).toMatch(/minSdkVersion\s*=\s*26/)
+    expect(androidVariables).toMatch(/compileSdkVersion\s*=\s*37/)
+    expect(androidVariables).toMatch(/targetSdkVersion\s*=\s*37/)
+    expect(androidManifest).toContain('android.permission.VIBRATE')
+    expect(androidManifest).toContain('android.permission.INTERNET')
+    expect(androidManifest).not.toMatch(/usesCleartextTraffic\s*=\s*"true"/)
+
+    expect(packageJson.scripts['build:ios']).toBe('vite build --mode ios')
+    expect(packageJson.scripts['build:android']).toContain('vite build --mode android')
+    expect(packageJson.scripts['cap:copy:android']).toContain('npx cap copy android')
+    expect(packageJson.scripts['cap:sync:android']).toContain('npx cap sync android')
+
+    for (const ignoreFile of [rootGitignore, androidGitignore]) {
+      expect(ignoreFile).toContain('*.keystore')
+      expect(ignoreFile).toContain('*.jks')
+      expect(ignoreFile).toContain('keystore.properties')
+    }
+    expect(rootGitignore).toContain('android/app/src/main/assets/public/')
+    expect(androidGitignore).toContain('app/src/main/assets/public')
+    expect(vercelIgnore).toContain('android/')
+    expect(eslintConfig).toContain("'android'")
+    expect(vitestConfig).toContain('android/**')
   })
 
   it('locks Info.plist to portrait and localized display name', () => {

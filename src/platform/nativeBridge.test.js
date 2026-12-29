@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  DEFAULT_SHARE_SITE_URL,
   SHARE_SITE_URL,
   buildCircuitSharePayload,
   buildCompareSharePayload,
   canShareContent,
   initNativeShell,
+  getNativeShellPlatform,
   isNativeIos,
+  isNativeShell,
+  resolveShareSiteUrl,
   shareContent,
   subscribeAppVisibility,
   subscribeNetworkStatus,
@@ -17,6 +21,9 @@ function createNativeRuntime(overrides = {}) {
     Capacitor: {
       isNativePlatform: () => true,
       getPlatform: () => 'ios',
+    },
+    navigator: {
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',
     },
     Style: { Dark: 'DARK' },
     ImpactStyle: { Light: 'LIGHT', Medium: 'MEDIUM' },
@@ -54,6 +61,19 @@ function createWebRuntime(overrides = {}) {
   }
 }
 
+function createAndroidRuntime(overrides = {}) {
+  return createNativeRuntime({
+    Capacitor: {
+      isNativePlatform: () => true,
+      getPlatform: () => 'android',
+    },
+    navigator: {
+      userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+    },
+    ...overrides,
+  })
+}
+
 async function flushMicrotasks(times = 6) {
   for (let index = 0; index < times; index += 1) {
     await Promise.resolve()
@@ -85,14 +105,7 @@ describe('isNativeIos', () => {
   it('is true only when Capacitor reports a native iOS runtime', () => {
     expect(isNativeIos(createNativeRuntime())).toBe(true)
     expect(isNativeIos(createWebRuntime())).toBe(false)
-    expect(
-      isNativeIos({
-        Capacitor: {
-          isNativePlatform: () => true,
-          getPlatform: () => 'android',
-        },
-      }),
-    ).toBe(false)
+    expect(isNativeIos(createAndroidRuntime())).toBe(false)
   })
 
   it('fails closed when Capacitor accessors throw', () => {
@@ -109,12 +122,78 @@ describe('isNativeIos', () => {
   })
 })
 
+describe('isNativeShell', () => {
+  it('is true for native iOS and native Android shells', () => {
+    expect(isNativeShell(createNativeRuntime())).toBe(true)
+    expect(isNativeShell(createAndroidRuntime())).toBe(true)
+    expect(getNativeShellPlatform(createNativeRuntime())).toBe('ios')
+    expect(getNativeShellPlatform(createAndroidRuntime())).toBe('android')
+    expect(getNativeShellPlatform(createWebRuntime())).toBeNull()
+  })
+
+  it('stays false for web browsers, including narrow mobile browsers', () => {
+    expect(isNativeShell(createWebRuntime())).toBe(false)
+    expect(
+      isNativeShell(
+        createWebRuntime({
+          navigator: {
+            userAgent:
+              'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+          },
+        }),
+      ),
+    ).toBe(false)
+    expect(
+      isNativeShell({
+        Capacitor: {
+          isNativePlatform: () => true,
+          getPlatform: () => 'electron',
+        },
+      }),
+    ).toBe(false)
+  })
+
+  it('fails closed when Capacitor accessors throw', () => {
+    expect(
+      isNativeShell({
+        Capacitor: {
+          isNativePlatform() {
+            throw new Error('bridge missing')
+          },
+          getPlatform: () => 'android',
+        },
+      }),
+    ).toBe(false)
+  })
+})
+
 describe('initNativeShell', () => {
   it('sets the dark status bar and hides the splash screen on native iOS', async () => {
     const runtime = createNativeRuntime()
     await expect(initNativeShell(runtime)).resolves.toBe(true)
     expect(runtime.StatusBar.setStyle).toHaveBeenCalledWith({ style: 'DARK' })
     expect(runtime.StatusBar.setBackgroundColor).toHaveBeenCalledWith({ color: '#050914' })
+    expect(runtime.SplashScreen.hide).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the splash screen on native Android and skips StatusBar.setBackgroundColor', async () => {
+    const runtime = createAndroidRuntime()
+    await expect(initNativeShell(runtime)).resolves.toBe(true)
+    expect(runtime.StatusBar.setStyle).toHaveBeenCalledWith({ style: 'DARK' })
+    expect(runtime.StatusBar.setBackgroundColor).not.toHaveBeenCalled()
+    expect(runtime.SplashScreen.hide).toHaveBeenCalledTimes(1)
+  })
+
+  it('still skips StatusBar.setBackgroundColor when the Android WebView UA is reduced', async () => {
+    const runtime = createAndroidRuntime({
+      navigator: {
+        userAgent:
+          'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+      },
+    })
+    await expect(initNativeShell(runtime)).resolves.toBe(true)
+    expect(runtime.StatusBar.setStyle).toHaveBeenCalledWith({ style: 'DARK' })
+    expect(runtime.StatusBar.setBackgroundColor).not.toHaveBeenCalled()
     expect(runtime.SplashScreen.hide).toHaveBeenCalledTimes(1)
   })
 
@@ -159,12 +238,17 @@ describe('triggerHaptic', () => {
     const web = createWebRuntime({ Haptics: native.Haptics })
     await expect(triggerHaptic('light', web)).resolves.toBe(false)
     expect(native.Haptics.impact).toHaveBeenCalledTimes(2)
+
+    const android = createAndroidRuntime()
+    await expect(triggerHaptic('medium', android)).resolves.toBe(true)
+    expect(android.Haptics.impact).toHaveBeenCalledWith({ style: 'MEDIUM' })
   })
 })
 
 describe('share helpers', () => {
   it('reports share availability from native iOS or navigator.share, never a dead button', () => {
     expect(canShareContent(createNativeRuntime())).toBe(true)
+    expect(canShareContent(createAndroidRuntime())).toBe(true)
     expect(canShareContent(createWebRuntime({ navigator: {} }))).toBe(false)
     expect(canShareContent(createWebRuntime({ navigator: { share: async () => {} } }))).toBe(true)
   })
@@ -188,6 +272,23 @@ describe('share helpers', () => {
     })
 
     await expect(shareContent({ title: '无分享' }, createWebRuntime({ navigator: {} }))).resolves.toBe(false)
+
+    const android = createAndroidRuntime()
+    await expect(shareContent({ title: 'Android 分享', text: '摘要' }, android)).resolves.toBe(true)
+    expect(android.Share.share).toHaveBeenCalledWith({
+      title: 'Android 分享',
+      text: '摘要',
+      url: SHARE_SITE_URL,
+    })
+  })
+
+  it('reads VITE_SHARE_SITE_URL and falls back to the production Vercel site when unset or blank', () => {
+    expect(DEFAULT_SHARE_SITE_URL).toBe('https://f1-globe-zeta.vercel.app')
+    expect(resolveShareSiteUrl(undefined)).toBe(DEFAULT_SHARE_SITE_URL)
+    expect(resolveShareSiteUrl('')).toBe(DEFAULT_SHARE_SITE_URL)
+    expect(resolveShareSiteUrl('   ')).toBe(DEFAULT_SHARE_SITE_URL)
+    expect(resolveShareSiteUrl('https://share.example')).toBe('https://share.example')
+    expect(SHARE_SITE_URL).toBe(DEFAULT_SHARE_SITE_URL)
   })
 
   it('builds circuit and compare share payloads with the public site url', () => {
@@ -292,6 +393,27 @@ describe('subscribeAppVisibility', () => {
     unsubscribe()
     expect(remove).toHaveBeenCalledTimes(1)
   })
+
+  it('subscribes to native Android appStateChange instead of treating the shell as web', async () => {
+    let handler
+    const addListener = vi.fn(async (_event, listener) => {
+      handler = listener
+      return { remove: vi.fn(async () => {}) }
+    })
+    const seen = []
+    const unsubscribe = subscribeAppVisibility(
+      (state) => seen.push(state),
+      createAndroidRuntime({
+        document: createEventTarget({ visibilityState: 'visible' }),
+        App: { addListener },
+      }),
+    )
+    await flushMicrotasks()
+    expect(addListener).toHaveBeenCalledTimes(1)
+    handler({ isActive: false })
+    expect(seen).toEqual(['hidden'])
+    unsubscribe()
+  })
 })
 
 describe('subscribeNetworkStatus', () => {
@@ -335,5 +457,25 @@ describe('subscribeNetworkStatus', () => {
     resolveHandle({ remove })
     await flushMicrotasks()
     expect(remove).toHaveBeenCalledTimes(1)
+  })
+
+  it('listens to the native Network plugin on Android', async () => {
+    let handler
+    const addListener = vi.fn(async (_event, listener) => {
+      handler = listener
+      return { remove: vi.fn(async () => {}) }
+    })
+    const seen = []
+    const unsubscribe = subscribeNetworkStatus(
+      (status) => seen.push(status),
+      createAndroidRuntime({
+        Network: { addListener },
+      }),
+    )
+    await flushMicrotasks()
+    expect(addListener).toHaveBeenCalledTimes(1)
+    handler({ connected: false, connectionType: 'none' })
+    expect(seen).toEqual([{ connected: false, connectionType: 'none' }])
+    unsubscribe()
   })
 })

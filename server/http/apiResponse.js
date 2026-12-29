@@ -3,6 +3,8 @@ import { createErrorBody, createSuccessBody } from '../dto/circuitDto.js'
 const DEFAULT_CORS_ALLOWED_ORIGINS = [
   'capacitor://localhost',
   'http://localhost',
+  // Android Capacitor 默认源是精确的 https://localhost，禁止改成通配或后缀匹配。
+  'https://localhost',
   'https://f1-globe-zeta.vercel.app',
 ]
 
@@ -111,6 +113,7 @@ export function applyCorsHeaders(req, res, allowedMethods) {
   appendVaryOrigin(res)
 
   const origin = getRequestOrigin(req)
+  // CORS 只放行精确 Origin；https://localhost 不会匹配 https://localhost.evil.example 这类伪造来源。
   if (!origin || !getCorsAllowedOrigins().includes(origin)) {
     return
   }

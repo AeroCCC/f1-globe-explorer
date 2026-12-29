@@ -3,10 +3,14 @@
   "appName": "GP 赛道地球仪",
   "webDir": "dist",
   "server": {
-    "iosScheme": "capacitor"
+    "iosScheme": "capacitor",
+    "androidScheme": "https"
   },
   "ios": {
     "contentInset": "never",
+    "backgroundColor": "#050914"
+  },
+  "android": {
     "backgroundColor": "#050914"
   },
   "plugins": {

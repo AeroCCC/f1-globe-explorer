@@ -5,7 +5,7 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
-      exclude: [...configDefaults.exclude, 'ios/**', 'dist/**'],
+      exclude: [...configDefaults.exclude, 'ios/**', 'android/**', 'dist/**'],
     },
   }),
 )

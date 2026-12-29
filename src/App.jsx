@@ -70,7 +70,7 @@ function App() {
   }, [circuitCompare.closeCompare, circuitCompare.open, circuitSearch.open])
 
   useEffect(() => {
-    // 前端挂载后再初始化原生壳：设置深色状态栏，并主动隐藏启动页。
+    // 前端挂载后再初始化原生壳：设置深色状态栏，并主动隐藏启动页，避免 Android 卡在 splash。
     void initNativeShell()
   }, [])
 
