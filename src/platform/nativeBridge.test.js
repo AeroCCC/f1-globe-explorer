@@ -5,12 +5,17 @@ import {
   buildCircuitSharePayload,
   buildCompareSharePayload,
   canShareContent,
+  exitNativeApp,
+  hideNativeSplashSafely,
   initNativeShell,
   getNativeShellPlatform,
+  isNativeAndroid,
   isNativeIos,
   isNativeShell,
   resolveShareSiteUrl,
   shareContent,
+  shouldHandleBrandLinkInApp,
+  subscribeAndroidBackButton,
   subscribeAppVisibility,
   subscribeNetworkStatus,
   triggerHaptic,
@@ -413,6 +418,84 @@ describe('subscribeAppVisibility', () => {
     handler({ isActive: false })
     expect(seen).toEqual(['hidden'])
     unsubscribe()
+  })
+
+  it('dedupes overlapping document and native background events', async () => {
+    let handler
+    const doc = createEventTarget({ visibilityState: 'visible' })
+    const seen = []
+    const unsubscribe = subscribeAppVisibility(
+      (state) => seen.push(state),
+      createAndroidRuntime({
+        document: doc,
+        App: {
+          addListener: vi.fn(async (_event, listener) => {
+            handler = listener
+            return { remove: vi.fn(async () => {}) }
+          }),
+        },
+      }),
+    )
+    await flushMicrotasks()
+    doc.visibilityState = 'hidden'
+    doc.dispatch('visibilitychange')
+    handler({ isActive: false })
+    expect(seen).toEqual(['hidden'])
+    handler({ isActive: true })
+    expect(seen).toEqual(['hidden'])
+    doc.visibilityState = 'visible'
+    doc.dispatch('visibilitychange')
+    expect(seen).toEqual(['hidden', 'visible'])
+    unsubscribe()
+  })
+})
+
+describe('Android back button and splash failsafe helpers', () => {
+  it('registers backButton only on native Android and ignores web or iOS', async () => {
+    const androidAddListener = vi.fn(async () => ({ remove: vi.fn(async () => {}) }))
+    const unsubscribeAndroid = subscribeAndroidBackButton(() => {}, createAndroidRuntime({ App: { addListener: androidAddListener } }))
+    await flushMicrotasks()
+    expect(androidAddListener).toHaveBeenCalledWith('backButton', expect.any(Function))
+    unsubscribeAndroid()
+
+    const iosAddListener = vi.fn(async () => ({ remove: vi.fn(async () => {}) }))
+    subscribeAndroidBackButton(() => {}, createNativeRuntime({ App: { addListener: iosAddListener } }))
+    await flushMicrotasks()
+    expect(iosAddListener).not.toHaveBeenCalled()
+
+    const webAddListener = vi.fn(async () => ({ remove: vi.fn(async () => {}) }))
+    subscribeAndroidBackButton(() => {}, createWebRuntime({ App: { addListener: webAddListener } }))
+    await flushMicrotasks()
+    expect(webAddListener).not.toHaveBeenCalled()
+  })
+
+  it('exits only on native Android and intercepts the brand link only there', async () => {
+    const android = createAndroidRuntime({
+      App: { exitApp: vi.fn(async () => {}) },
+    })
+    await expect(exitNativeApp(android)).resolves.toBe(true)
+    expect(android.App.exitApp).toHaveBeenCalledTimes(1)
+    expect(isNativeAndroid(android)).toBe(true)
+    expect(shouldHandleBrandLinkInApp(android)).toBe(true)
+    expect(shouldHandleBrandLinkInApp(createNativeRuntime())).toBe(false)
+    expect(shouldHandleBrandLinkInApp(createWebRuntime())).toBe(false)
+    await expect(exitNativeApp(createNativeRuntime({ App: { exitApp: vi.fn() } }))).resolves.toBe(false)
+  })
+
+  it('hides the splash on native shells and swallows plugin failures', async () => {
+    const android = createAndroidRuntime()
+    await expect(hideNativeSplashSafely(android)).resolves.toBe(true)
+    expect(android.SplashScreen.hide).toHaveBeenCalledTimes(1)
+
+    const failing = createAndroidRuntime({
+      SplashScreen: {
+        hide: vi.fn(async () => {
+          throw new Error('hide failed')
+        }),
+      },
+    })
+    await expect(hideNativeSplashSafely(failing)).resolves.toBe(false)
+    await expect(hideNativeSplashSafely(createWebRuntime({ SplashScreen: { hide: vi.fn() } }))).resolves.toBe(false)
   })
 })
 

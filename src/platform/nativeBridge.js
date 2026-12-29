@@ -5,6 +5,8 @@ import { Network } from '@capacitor/network'
 import { Share } from '@capacitor/share'
 import { SplashScreen } from '@capacitor/splash-screen'
 import { StatusBar, Style } from '@capacitor/status-bar'
+import { readDocumentVisibility } from '../globe/globeRuntime'
+import { createAppVisibilityMerger } from './appVisibility'
 
 export const NATIVE_SHELL_BACKGROUND = '#050914'
 export const DEFAULT_SHARE_SITE_URL = 'https://f1-globe-zeta.vercel.app'
@@ -58,7 +60,8 @@ function removeListenerHandle(handle) {
 }
 
 // App / Network 的 addListener 返回 Promise。若组件在 resolve 前卸载，必须在 handle 到达后立刻 remove，防止监听泄漏。
-function bindAsyncPluginListener(addListener, eventName, handler) {
+// 同时用于 Android 返回键：React StrictMode 会挂载两次，必须靠 cancelled 丢掉过期 handle，避免重复监听。
+export function bindAsyncPluginListener(addListener, eventName, handler) {
   let cancelled = false
   let handle = null
 
@@ -115,8 +118,41 @@ export function isNativeIos(overrides) {
   return readNativePlatform(runtime) === 'ios'
 }
 
+export function isNativeAndroid(overrides) {
+  const runtime = resolveRuntime(overrides)
+  return readNativePlatform(runtime) === 'android'
+}
+
+// 把原生平台写到 html[data-platform]，供 Android 安全区样式命中；Web 不写该属性，桌面样式保持不变。
+export function applyNativePlatformAttribute(overrides) {
+  const runtime = resolveRuntime(overrides)
+  const platform = getNativeShellPlatform(overrides)
+  const root = runtime.document?.documentElement
+  if (!root || !platform) return false
+
+  try {
+    root.dataset.platform = platform
+    return true
+  } catch {
+    return false
+  }
+}
+
+// 启动页隐藏必须可重复、可失败：初始化成功、渲染异常、未捕获错误都走同一条安全路径。
+export async function hideNativeSplashSafely(overrides) {
+  if (!isNativeShell(overrides)) return false
+
+  try {
+    await resolveRuntime(overrides).SplashScreen.hide()
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function initNativeShell(overrides) {
   // 原生 iOS / Android 都需要改状态栏并主动收起启动页；Web 端保持现有浏览器 chrome。
+  applyNativePlatformAttribute(overrides)
   if (!isNativeShell(overrides)) return false
 
   const runtime = resolveRuntime(overrides)
@@ -136,12 +172,8 @@ export async function initNativeShell(overrides) {
     }
   }
 
-  try {
-    // launchAutoHide 为 false，必须等前端挂载后再 hide，避免 Android / iOS 卡在启动页或过早露出白屏。
-    await runtime.SplashScreen.hide()
-  } catch {
-    // 启动页隐藏失败时不阻断应用渲染。
-  }
+  // launchAutoHide 为 false，必须等前端挂载后再 hide，避免 Android / iOS 卡在启动页或过早露出白屏。
+  await hideNativeSplashSafely(overrides)
 
   return true
 }
@@ -207,11 +239,20 @@ export function subscribeAppVisibility(onVisibilityChange, overrides) {
 
   const runtime = resolveRuntime(overrides)
   const cleanups = []
-
   const doc = runtime.document
+  // 合并浏览器 visibilitychange 与原生 appStateChange，并去掉连续重复的 hidden/visible。
+  const merger = createAppVisibilityMerger({
+    documentVisibility: readDocumentVisibility(doc),
+    nativeActive: true,
+  })
+
+  const emitMerged = (nextVisibility) => {
+    if (nextVisibility) onVisibilityChange(nextVisibility)
+  }
+
   if (doc && typeof doc.addEventListener === 'function') {
     const handleVisibilityChange = () => {
-      onVisibilityChange(doc.visibilityState ?? 'visible')
+      emitMerged(merger.updateDocument(doc.visibilityState ?? 'visible'))
     }
     doc.addEventListener('visibilitychange', handleVisibilityChange)
     cleanups.push(() => {
@@ -220,10 +261,10 @@ export function subscribeAppVisibility(onVisibilityChange, overrides) {
   }
 
   if (isNativeShell(overrides) && typeof runtime.App?.addListener === 'function') {
-    // 原生前后台以 appStateChange.isActive 为准，映射成与 document.visibilityState 相同的 hidden/visible。
+    // 原生前后台以 appStateChange.isActive 为准，再与 document 可见性合并。
     cleanups.push(
       bindAsyncPluginListener(runtime.App.addListener.bind(runtime.App), 'appStateChange', (state) => {
-        onVisibilityChange(state?.isActive ? 'visible' : 'hidden')
+        emitMerged(merger.updateNative(state?.isActive !== false))
       }),
     )
   }
@@ -238,6 +279,40 @@ export function subscribeAppVisibility(onVisibilityChange, overrides) {
       }
     }
   }
+}
+
+// 仅 Android 原生平台注册单个 backButton 监听；不转发 Escape，也不启用 Capacitor 9 edge gesture handler。
+export function subscribeAndroidBackButton(onBackButton, overrides) {
+  if (typeof onBackButton !== 'function') {
+    return () => {}
+  }
+
+  if (!isNativeAndroid(overrides)) {
+    return () => {}
+  }
+
+  const runtime = resolveRuntime(overrides)
+  if (typeof runtime.App?.addListener !== 'function') {
+    return () => {}
+  }
+
+  return bindAsyncPluginListener(runtime.App.addListener.bind(runtime.App), 'backButton', onBackButton)
+}
+
+export async function exitNativeApp(overrides) {
+  if (!isNativeAndroid(overrides)) return false
+
+  try {
+    await resolveRuntime(overrides).App.exitApp()
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Android 本地源是 https://localhost，品牌链到 / 会整页刷新；仅原生 Android 拦截并改走前端复位。
+export function shouldHandleBrandLinkInApp(overrides) {
+  return isNativeAndroid(overrides)
 }
 
 export function subscribeNetworkStatus(onStatusChange, overrides) {

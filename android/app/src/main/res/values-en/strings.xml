@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Grand Prix Globe</string>
+    <string name="title_activity_main">Grand Prix Globe</string>
+    <string name="package_name">com.aeroccc.gpglobe</string>
+    <string name="custom_url_scheme">com.aeroccc.gpglobe</string>
+</resources>

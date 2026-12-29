@@ -21,11 +21,18 @@ export function useGlobeSelection({ initialFocusedCircuitId = 'marina_bay' } = {
     )
   }
 
+  const resetToInitialView = () => {
+    // 品牌回首页时把地球重新聚焦到初始赛道，避免 Android 本地源整页刷新。
+    setFocusedCircuitId(initialFocusedCircuitId)
+    setHoveredCircuitId(null)
+  }
+
   return {
     focusedCircuitId,
     hoveredCircuitId,
     setHoveredCircuitId,
     focusCircuit,
     releaseFocusForUserControl,
+    resetToInitialView,
   }
 }

@@ -24,8 +24,8 @@ export function CircuitAiTab({ model, onGenerate }) {
       </div>
       {onGenerate ? (
         <div className="aiActions">
-          <button type="button" onClick={onGenerate} disabled={model.isGenerating}>
-            {model.isGenerating ? '生成中' : '生成 AI 分析'}
+          <button type="button" onClick={onGenerate} disabled={model.isGenerating || model.generateDisabled}>
+            {model.generateLabel ?? (model.isGenerating ? '生成中' : '生成 AI 分析')}
           </button>
         </div>
       ) : null}
