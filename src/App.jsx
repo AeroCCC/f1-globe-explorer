@@ -49,9 +49,24 @@ function App() {
     onTabLoadError: circuitsResource.applyTabError,
   })
 
+  const [globeRenderFailed, setGlobeRenderFailed] = useState(false)
+  const [exitPromptVisible, setExitPromptVisible] = useState(false)
+  const [grandstandGuideOpen, setGrandstandGuideOpen] = useState(false)
+
+  const closeGrandstandGuide = useCallback(() => {
+    setGrandstandGuideOpen(false)
+  }, [])
+
+  const closeDrawer = useCallback(() => {
+    // 关闭抽屉时必须清掉看台指南，否则再次打开上海站会自动弹出旧图层。
+    setGrandstandGuideOpen(false)
+    selection.closeDrawer()
+  }, [selection])
+
   const handleSelectCircuit = (circuitId) => {
     // 地球点选与搜索选中都走这里；Web 端 triggerHaptic 为 no-op。
     triggerHaptic('light')
+    setGrandstandGuideOpen(false)
     selection.selectCircuit(circuitId)
     globeSelection.focusCircuit(circuitId)
   }
@@ -61,8 +76,6 @@ function App() {
     onSelectCircuit: handleSelectCircuit,
   })
   const circuitCompare = useCircuitCompare({ circuits: circuitsResource.circuits })
-  const [globeRenderFailed, setGlobeRenderFailed] = useState(false)
-  const [exitPromptVisible, setExitPromptVisible] = useState(false)
   const webglAvailable = useMemo(() => canCreateWebGLContext(), [])
   const globeStageMode = resolveGlobeStageMode({
     webglAvailable,
@@ -71,7 +84,7 @@ function App() {
 
   const handleOpenCompare = () => {
     if (shouldCollapseDrawerOnCompareOpen(isMobile)) {
-      selection.closeDrawer()
+      closeDrawer()
     }
     circuitCompare.openCompare()
   }
@@ -80,7 +93,7 @@ function App() {
     if (!circuitId) return
     handleSelectCircuit(circuitId)
     if (isMobile) {
-      selection.closeDrawer()
+      closeDrawer()
       circuitCompare.closeCompare()
     }
   }
@@ -90,7 +103,9 @@ function App() {
   const drawerOpenRef = useRef(selection.drawerOpen)
   const closeSearchRef = useRef(circuitSearch.closeSearch)
   const closeCompareRef = useRef(circuitCompare.closeCompare)
-  const closeDrawerRef = useRef(selection.closeDrawer)
+  const closeDrawerRef = useRef(closeDrawer)
+  const closeGrandstandGuideRef = useRef(closeGrandstandGuide)
+  const grandstandGuideOpenRef = useRef(grandstandGuideOpen)
   const lastRootBackAtRef = useRef(null)
   const exitPromptTimerRef = useRef(null)
 
@@ -117,14 +132,18 @@ function App() {
     drawerOpenRef.current = selection.drawerOpen
     closeSearchRef.current = circuitSearch.closeSearch
     closeCompareRef.current = circuitCompare.closeCompare
-    closeDrawerRef.current = selection.closeDrawer
+    closeDrawerRef.current = closeDrawer
+    closeGrandstandGuideRef.current = closeGrandstandGuide
+    grandstandGuideOpenRef.current = grandstandGuideOpen
   }, [
     circuitCompare.closeCompare,
     circuitCompare.open,
     circuitSearch.closeSearch,
     circuitSearch.open,
-    selection.closeDrawer,
+    grandstandGuideOpen,
     selection.drawerOpen,
+    closeDrawer,
+    closeGrandstandGuide,
   ])
 
   useEffect(() => {
@@ -161,6 +180,7 @@ function App() {
           searchOpen: circuitSearch.open,
           compareOpen: circuitCompare.open,
           drawerOpen: selection.drawerOpen,
+          grandstandGuideOpen,
         }),
       })
     ) {
@@ -172,7 +192,7 @@ function App() {
     }, 0)
 
     return () => window.clearTimeout(timeoutId)
-  }, [circuitCompare.open, circuitSearch.open, clearExitPrompt, selection.drawerOpen])
+  }, [circuitCompare.open, circuitSearch.open, clearExitPrompt, grandstandGuideOpen, selection.drawerOpen])
 
   useEffect(() => {
     return subscribeAppVisibility((visibilityState) => {
@@ -192,6 +212,7 @@ function App() {
       const action = getAndroidBackButtonAction({
         searchOpen: searchOpenRef.current,
         compareOpen: compareOpenRef.current,
+        grandstandGuideOpen: grandstandGuideOpenRef.current,
         drawerOpen: drawerOpenRef.current,
         lastRootBackAt: lastRootBackAtRef.current,
         now: Date.now(),
@@ -208,6 +229,11 @@ function App() {
 
       if (action.type === 'close-compare') {
         closeCompareRef.current()
+        return
+      }
+
+      if (action.type === 'close-grandstand-guide') {
+        closeGrandstandGuideRef.current()
         return
       }
 
@@ -237,7 +263,7 @@ function App() {
     event.preventDefault()
     circuitSearch.closeSearch()
     circuitCompare.closeCompare()
-    selection.closeDrawer()
+    closeDrawer()
     globeSelection.resetToInitialView()
     clearExitPrompt()
   }
@@ -288,8 +314,11 @@ function App() {
         open={selection.drawerOpen}
         activeTab={selection.activeDrawerTab}
         onTabChange={selection.setActiveDrawerTab}
-        onClose={selection.closeDrawer}
+        onClose={closeDrawer}
         compareIds={circuitCompare.compareIds}
+        grandstandGuideOpen={grandstandGuideOpen}
+        onOpenGrandstandGuide={() => setGrandstandGuideOpen(true)}
+        onCloseGrandstandGuide={closeGrandstandGuide}
         onToggleCompare={circuitCompare.toggleCompareCircuit}
         onOpenCompare={handleOpenCompare}
       />
@@ -345,6 +374,7 @@ function App() {
         searchOpen: circuitSearch.open,
         compareOpen: circuitCompare.open,
         drawerOpen: selection.drawerOpen,
+        grandstandGuideOpen,
       }) ? (
         <div className="androidExitPrompt" role="status" aria-live="polite">
           {ANDROID_BACK_EXIT_PROMPT}

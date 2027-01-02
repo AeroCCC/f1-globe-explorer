@@ -8,7 +8,16 @@ import {
 } from './androidBackButton'
 
 describe('getAndroidBackButtonAction', () => {
-  it('closes only the topmost overlay: search, then compare, then drawer', () => {
+  it('closes only the topmost overlay: grandstand guide, then search, then compare, then drawer', () => {
+    expect(
+      getAndroidBackButtonAction({
+        grandstandGuideOpen: true,
+        searchOpen: true,
+        compareOpen: true,
+        drawerOpen: true,
+      }).type,
+    ).toBe('close-grandstand-guide')
+
     expect(
       getAndroidBackButtonAction({
         searchOpen: true,
@@ -57,6 +66,7 @@ describe('getAndroidBackButtonAction', () => {
     expect(isAndroidRootOverlayOpen({ searchOpen: true })).toBe(true)
     expect(isAndroidRootOverlayOpen({ compareOpen: true })).toBe(true)
     expect(isAndroidRootOverlayOpen({ drawerOpen: true })).toBe(true)
+    expect(isAndroidRootOverlayOpen({ grandstandGuideOpen: true })).toBe(true)
     expect(isAndroidRootOverlayOpen({})).toBe(false)
   })
 })

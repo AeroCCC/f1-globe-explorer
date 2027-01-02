@@ -5,22 +5,28 @@ export const ANDROID_BACK_EXIT_PROMPT = '再按一次退出'
 export function getAndroidBackButtonAction({
   searchOpen = false,
   compareOpen = false,
+  grandstandGuideOpen = false,
   drawerOpen = false,
   lastRootBackAt = null,
   now = Date.now(),
   exitWindowMs = ANDROID_BACK_EXIT_WINDOW_MS,
 } = {}) {
-  // 优先级 1：搜索浮层 z-index 30，必须先于对比弹窗和抽屉关闭。
+  // 优先级 1：看台指南 z-index 35，高于搜索、对比和抽屉。
+  if (grandstandGuideOpen) {
+    return { type: 'close-grandstand-guide', clearExitPrompt: true }
+  }
+
+  // 优先级 2：搜索浮层 z-index 30，必须先于对比弹窗和抽屉关闭。
   if (searchOpen) {
     return { type: 'close-search', clearExitPrompt: true }
   }
 
-  // 优先级 2：赛道对比弹窗 z-index 25。
+  // 优先级 3：赛道对比弹窗 z-index 25。
   if (compareOpen) {
     return { type: 'close-compare', clearExitPrompt: true }
   }
 
-  // 优先级 3：赛道详情抽屉。
+  // 优先级 4：赛道详情抽屉。
   if (drawerOpen) {
     return { type: 'close-drawer', clearExitPrompt: true }
   }
@@ -43,6 +49,11 @@ export function shouldClearAndroidExitPrompt({ background = false, overlayOpen =
   return background === true || overlayOpen === true
 }
 
-export function isAndroidRootOverlayOpen({ searchOpen = false, compareOpen = false, drawerOpen = false } = {}) {
-  return Boolean(searchOpen || compareOpen || drawerOpen)
+export function isAndroidRootOverlayOpen({
+  searchOpen = false,
+  compareOpen = false,
+  grandstandGuideOpen = false,
+  drawerOpen = false,
+} = {}) {
+  return Boolean(searchOpen || compareOpen || grandstandGuideOpen || drawerOpen)
 }

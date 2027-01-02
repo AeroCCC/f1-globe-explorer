@@ -1,0 +1,988 @@
+{
+  "schemaVersion": 1,
+  "circuitId": "shanghai",
+  "season": 2026,
+  "coordinateSystem": "layout-enu-meters",
+  "dataStatus": "verified",
+  "updatedAt": "2027-01-02",
+  "scoreNote": "四维评分为依据公开资料与车迷口碑整理的综合参考分，不是官方评分。",
+  "grandstands": [
+    {
+      "id": "shanghai-a-platinum",
+      "name": "A 铂金",
+      "shortName": "A铂金",
+      "nameEn": "A Platinum",
+      "category": "grandstand_section",
+      "parentId": "shanghai-a",
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            77.6,
+            -449.2
+          ],
+          [
+            -58,
+            -481.5
+          ],
+          [
+            -67.4,
+            -442.6
+          ],
+          [
+            68.4,
+            -410.3
+          ]
+        ]
+      },
+      "anchor": [
+        5.1,
+        -445.9
+      ],
+      "visibleSegmentRange": [
+        [
+          482,
+          7
+        ]
+      ],
+      "visibleSegmentIds": [
+        "SEG_MAIN_STRAIGHT"
+      ],
+      "scores": {
+        "overtakingView": 3,
+        "photoSpot": 4,
+        "shelter": 4,
+        "beginnerFriendly": 5
+      },
+      "highlights": [
+        {
+          "text": "位于赛道核心席位，正对发车线。",
+          "confidence": "verified"
+        },
+        {
+          "text": "适合看发车、维修区换胎、冲线和颁奖。",
+          "confidence": "verified"
+        }
+      ],
+      "pitfalls": [
+        {
+          "text": "2026 三日票 4,680 元，为全场最高价，且仅售三日票。",
+          "confidence": "verified"
+        },
+        {
+          "text": "位置高、离赛道远，近距离冲击感弱。",
+          "confidence": "community"
+        },
+        {
+          "text": "上层虽有顶棚，但风大时会很冷。",
+          "confidence": "community"
+        },
+        {
+          "text": "上层离对面屏幕较远，看计时字较小。",
+          "confidence": "community"
+        }
+      ],
+      "priceBand": {
+        "currency": "CNY",
+        "season": 2026,
+        "min": 4680,
+        "max": 4680,
+        "threeDay": 4680,
+        "friday": null,
+        "saturday": null,
+        "sunday": null,
+        "note": "2026 官方仅售三日票。仅供参考，以 2027 久事体育官方开票为准。"
+      },
+      "bestFor": [
+        "第一次来且预算充足",
+        "想要全局视野"
+      ],
+      "transportTip": {
+        "gate2026": "1 号检票口",
+        "shuttle": null
+      },
+      "sourceNote": "位置、票价与仅售三日票来自 2026 官方票价表与座位图；体感类提示来自车迷口碑。"
+    },
+    {
+      "id": "shanghai-a-high",
+      "name": "A 上",
+      "shortName": "A上",
+      "nameEn": "A High",
+      "category": "grandstand_section",
+      "parentId": "shanghai-a",
+      "shape": {
+        "type": "multipolygon",
+        "polygons": [
+          [
+            [
+              -97.4,
+              -490.8
+            ],
+            [
+              -280.6,
+              -534.5
+            ],
+            [
+              -290.3,
+              -495.7
+            ],
+            [
+              -106.6,
+              -451.9
+            ]
+          ],
+          [
+            [
+              272.2,
+              -403.1
+            ],
+            [
+              116.6,
+              -440
+            ],
+            [
+              107.4,
+              -401.1
+            ],
+            [
+              263,
+              -364.2
+            ]
+          ]
+        ]
+      },
+      "anchor": [
+        -193.7,
+        -493.2
+      ],
+      "visibleSegmentRange": [
+        [
+          482,
+          7
+        ],
+        [
+          8,
+          69
+        ]
+      ],
+      "visibleSegmentIds": [
+        "SEG_MAIN_STRAIGHT",
+        "SEG_T1_T4"
+      ],
+      "scores": {
+        "overtakingView": 4,
+        "photoSpot": 4,
+        "shelter": 4,
+        "beginnerFriendly": 4
+      },
+      "highlights": [
+        {
+          "text": "官方描述可俯瞰 1-2 号慢速组合弯、远处 13 号弯、约 1.2 公里长直道，以及发车直道和维修区通道。",
+          "confidence": "verified"
+        }
+      ],
+      "pitfalls": [
+        {
+          "text": "比 A 下远，缺少近距离冲击感。",
+          "confidence": "community"
+        },
+        {
+          "text": "靠近 1 号弯一端的分区午后会晒到一些太阳。",
+          "confidence": "community"
+        }
+      ],
+      "priceBand": {
+        "currency": "CNY",
+        "season": 2026,
+        "min": 3280,
+        "max": 3280,
+        "threeDay": 3280,
+        "friday": 550,
+        "saturday": 990,
+        "sunday": 2790,
+        "note": "2026 官方：周五 550 / 周六 990 / 周日 2,790 / 三日 3,280。仅供参考，以 2027 久事体育官方开票为准。"
+      },
+      "bestFor": [
+        "想一眼看到更多赛道",
+        "兼顾发车与进站"
+      ],
+      "transportTip": {
+        "gate2026": "1 号检票口",
+        "shuttle": null
+      },
+      "sourceNote": "可视范围与票价来自 2026 官方资料；体感提示来自车迷口碑。"
+    },
+    {
+      "id": "shanghai-a-low",
+      "name": "A 下",
+      "shortName": "A下",
+      "nameEn": "A Low",
+      "category": "grandstand_section",
+      "parentId": "shanghai-a",
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            163.3,
+            -377.5
+          ],
+          [
+            -225.6,
+            -469.8
+          ],
+          [
+            -233,
+            -438.7
+          ],
+          [
+            156,
+            -346.3
+          ]
+        ]
+      },
+      "anchor": [
+        -34.8,
+        -408.1
+      ],
+      "visibleSegmentRange": [
+        [
+          482,
+          7
+        ]
+      ],
+      "visibleSegmentIds": [
+        "SEG_MAIN_STRAIGHT"
+      ],
+      "scores": {
+        "overtakingView": 3,
+        "photoSpot": 5,
+        "shelter": 3,
+        "beginnerFriendly": 4
+      },
+      "highlights": [
+        {
+          "text": "紧邻赛道近端，与发车区直线距离仅有 10 米，可第一时间围观维修区换胎。",
+          "confidence": "verified"
+        }
+      ],
+      "pitfalls": [
+        {
+          "text": "前方护栏会遮挡部分视野。",
+          "confidence": "community"
+        },
+        {
+          "text": "视野基本只有主直道，赛车出 16 号弯后出现，进 1 号弯后消失。",
+          "confidence": "community"
+        }
+      ],
+      "priceBand": {
+        "currency": "CNY",
+        "season": 2026,
+        "min": 2580,
+        "max": 2580,
+        "threeDay": 2580,
+        "friday": 440,
+        "saturday": 780,
+        "sunday": 2230,
+        "note": "2026 官方：周五 440 / 周六 780 / 周日 2,230 / 三日 2,580。仅供参考，以 2027 久事体育官方开票为准。"
+      },
+      "bestFor": [
+        "近距离看发车和换胎",
+        "车队粉丝"
+      ],
+      "transportTip": {
+        "gate2026": "1 号检票口",
+        "shuttle": null
+      },
+      "sourceNote": "位置与票价来自 2026 官方资料；护栏与视野提示来自车迷口碑。"
+    },
+    {
+      "id": "shanghai-b",
+      "name": "B 看台",
+      "shortName": "B",
+      "nameEn": "Grandstand B",
+      "category": "grandstand",
+      "parentId": null,
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            -557.7,
+            -501.3
+          ],
+          [
+            -609.5,
+            -404.3
+          ],
+          [
+            -547.8,
+            -371.3
+          ],
+          [
+            -496,
+            -468.4
+          ]
+        ]
+      },
+      "anchor": [
+        -552.8,
+        -436.3
+      ],
+      "visibleSegmentRange": [
+        [
+          8,
+          69
+        ],
+        [
+          482,
+          7
+        ]
+      ],
+      "visibleSegmentIds": [
+        "SEG_T1_T4",
+        "SEG_MAIN_STRAIGHT"
+      ],
+      "scores": {
+        "overtakingView": 5,
+        "photoSpot": 4,
+        "shelter": 1,
+        "beginnerFriendly": 3
+      },
+      "highlights": [
+        {
+          "text": "坐落于 1 号弯，位于发车大直道末端，是观看 1-4 号组合弯的经典看台。",
+          "confidence": "verified"
+        },
+        {
+          "text": "可看发车后第一脚重刹、首圈混战，以及赛车驶出维修站。",
+          "confidence": "verified"
+        }
+      ],
+      "pitfalls": [
+        {
+          "text": "完全没有顶棚，日晒雨淋都躲不开。",
+          "confidence": "community"
+        },
+        {
+          "text": "屏幕在 1 号弯内侧，距离远、字难辨认；靠近主直道的部分可能看不到屏幕。",
+          "confidence": "community"
+        },
+        {
+          "text": "周五、周六有人跑到前排站着，会挡到后排。",
+          "confidence": "community"
+        }
+      ],
+      "priceBand": {
+        "currency": "CNY",
+        "season": 2026,
+        "min": 2180,
+        "max": 2180,
+        "threeDay": 2180,
+        "friday": 410,
+        "saturday": 740,
+        "sunday": 1890,
+        "note": "2026 官方：周五 410 / 周六 740 / 周日 1,890 / 三日 2,180。仅供参考，以 2027 久事体育官方开票为准。"
+      },
+      "bestFor": [
+        "看 1 号弯重刹和首圈缠斗"
+      ],
+      "transportTip": {
+        "gate2026": "1 号或 2 号检票口",
+        "shuttle": null
+      },
+      "sourceNote": "位置与票价来自 2026 官方资料；无顶棚等提示来自车迷口碑。官方座位图无 B 区草地。"
+    },
+    {
+      "id": "shanghai-e",
+      "name": "E 看台",
+      "shortName": "E",
+      "nameEn": "Grandstand E",
+      "category": "grandstand",
+      "parentId": null,
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            -367.7,
+            418.1
+          ],
+          [
+            -346.6,
+            556.5
+          ],
+          [
+            -272.4,
+            545.2
+          ],
+          [
+            -293.5,
+            406.8
+          ]
+        ]
+      },
+      "anchor": [
+        -320,
+        481.7
+      ],
+      "visibleSegmentRange": [
+        [
+          272,
+          320
+        ]
+      ],
+      "visibleSegmentIds": [
+        "SEG_T11_T13"
+      ],
+      "scores": {
+        "overtakingView": 4,
+        "photoSpot": 3,
+        "shelter": null,
+        "beginnerFriendly": 3
+      },
+      "highlights": [
+        {
+          "text": "2026 年焕新回归，赛道远端视角直击 11–13 号组合弯。",
+          "confidence": "verified"
+        },
+        {
+          "text": "看台前有两块转播大屏幕，可容纳 4,000 余人。",
+          "confidence": "verified"
+        }
+      ],
+      "pitfalls": [
+        {
+          "text": "位置偏远，视野基本限于 11–13 号弯。",
+          "confidence": "community"
+        },
+        {
+          "text": "接驳车上客点在检票口外；若中途去主看台商业区再回 E 看台，需要出 1 号或 10 号口、坐接驳车、再从 6 号口重新检票。",
+          "confidence": "verified"
+        },
+        {
+          "text": "顶棚覆盖情况待核实。",
+          "confidence": "unverified"
+        }
+      ],
+      "priceBand": {
+        "currency": "CNY",
+        "season": 2026,
+        "min": 1580,
+        "max": 1580,
+        "threeDay": 1580,
+        "friday": null,
+        "saturday": null,
+        "sunday": null,
+        "note": "2026 官方三日票 1,580，仅售三日票。仅供参考，以 2027 久事体育官方开票为准。"
+      },
+      "bestFor": [
+        "看 11–13 号弯攻防",
+        "避开主看台人流"
+      ],
+      "transportTip": {
+        "gate2026": "6 号检票口",
+        "shuttle": "免费往返接驳车：P5 停车场（近 J 草地）↔ P13 停车场（近 E 看台）。2026 年时刻仅作参考，2027 是否沿用待核实。"
+      },
+      "sourceNote": "回归、容量、屏幕、票价与接驳来自 2026 官方及现场报道。"
+    },
+    {
+      "id": "shanghai-h",
+      "name": "H 看台",
+      "shortName": "H",
+      "nameEn": "Grandstand H",
+      "category": "grandstand",
+      "parentId": null,
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            576.8,
+            -285.8
+          ],
+          [
+            666.1,
+            -417.2
+          ],
+          [
+            613.3,
+            -453.4
+          ],
+          [
+            523.6,
+            -321.4
+          ]
+        ]
+      },
+      "anchor": [
+        595,
+        -369.5
+      ],
+      "visibleSegmentRange": [
+        [
+          321,
+          435
+        ],
+        [
+          436,
+          451
+        ]
+      ],
+      "visibleSegmentIds": [
+        "SEG_BACK_STRAIGHT",
+        "SEG_T14_T15"
+      ],
+      "scores": {
+        "overtakingView": 5,
+        "photoSpot": 4,
+        "shelter": 3,
+        "beginnerFriendly": 3
+      },
+      "highlights": [
+        {
+          "text": "位于大直道末端、14 号发夹弯刹车区一侧，可看赛车高速冲向全场最大刹车区。",
+          "confidence": "verified"
+        }
+      ],
+      "pitfalls": [
+        {
+          "text": "分区编号越大越靠近 14 号弯心；靠近 1 区的位置看不到弯心，却能看到对面的 16 号弯。",
+          "confidence": "community"
+        },
+        {
+          "text": "屏幕在赛道内侧，只有正对屏幕的分区看得较清，且屏幕偏小偏远。",
+          "confidence": "community"
+        },
+        {
+          "text": "朝西南，午后阳光迎面；下层遇风雨仍可能淋湿。",
+          "confidence": "community"
+        },
+        {
+          "text": "周五、周六有人到前排站立，会挡到前几排。",
+          "confidence": "community"
+        }
+      ],
+      "priceBand": {
+        "currency": "CNY",
+        "season": 2026,
+        "min": 1680,
+        "max": 1680,
+        "threeDay": 1680,
+        "friday": 330,
+        "saturday": 660,
+        "sunday": 1450,
+        "note": "2026 官方 H/K 同价：周五 330 / 周六 660 / 周日 1,450 / 三日 1,680。仅供参考，以 2027 久事体育官方开票为准。"
+      },
+      "bestFor": [
+        "看大直道末端重刹和晚刹车超车"
+      ],
+      "transportTip": {
+        "gate2026": "9 号检票口",
+        "shuttle": null
+      },
+      "sourceNote": "位置与票价来自 2026 官方座位图与票价表；分区与防晒提示来自车迷口碑。H 与 K 同价但视野不同：H 看冲刺重刹入弯。"
+    },
+    {
+      "id": "shanghai-k",
+      "name": "K 看台",
+      "shortName": "K",
+      "nameEn": "Grandstand K",
+      "category": "grandstand",
+      "parentId": null,
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            386.4,
+            -481.3
+          ],
+          [
+            336.7,
+            -413.6
+          ],
+          [
+            393.2,
+            -372.2
+          ],
+          [
+            442.9,
+            -439.9
+          ]
+        ]
+      },
+      "anchor": [
+        389.8,
+        -426.8
+      ],
+      "visibleSegmentRange": [
+        [
+          436,
+          451
+        ],
+        [
+          452,
+          481
+        ]
+      ],
+      "visibleSegmentIds": [
+        "SEG_T14_T15",
+        "SEG_T16"
+      ],
+      "scores": {
+        "overtakingView": 4,
+        "photoSpot": 5,
+        "shelter": 4,
+        "beginnerFriendly": 3
+      },
+      "highlights": [
+        {
+          "text": "与 H 隔着赛道相对，位于 14 号发夹弯出口一侧，靠近 16 号弯和主直道方向。",
+          "confidence": "verified"
+        },
+        {
+          "text": "可看出弯加速以及 14、15、16 号弯；出弯车速相对低，适合拍照。",
+          "confidence": "community"
+        }
+      ],
+      "pitfalls": [
+        {
+          "text": "车迷称前几排以外基本不会被淋雨，顶棚覆盖程度各来源说法不一。",
+          "confidence": "community"
+        }
+      ],
+      "priceBand": {
+        "currency": "CNY",
+        "season": 2026,
+        "min": 1680,
+        "max": 1680,
+        "threeDay": 1680,
+        "friday": 330,
+        "saturday": 660,
+        "sunday": 1450,
+        "note": "2026 官方 H/K 同价：周五 330 / 周六 660 / 周日 1,450 / 三日 1,680。仅供参考，以 2027 久事体育官方开票为准。"
+      },
+      "bestFor": [
+        "看 14 号弯出弯加速",
+        "拍照"
+      ],
+      "transportTip": {
+        "gate2026": "1 号检票口",
+        "shuttle": null
+      },
+      "sourceNote": "位置与票价来自 2026 官方资料。H 看入弯重刹，K 看出弯加速。",
+      "labelPoint": [
+        389.8,
+        -426.8
+      ]
+    },
+    {
+      "id": "shanghai-grass-c",
+      "name": "C 草地",
+      "shortName": "C草",
+      "nameEn": "Grass C",
+      "category": "grass",
+      "parentId": null,
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            -731.3,
+            246.9
+          ],
+          [
+            -611.1,
+            318.6
+          ],
+          [
+            -567.5,
+            245.6
+          ],
+          [
+            -687.8,
+            173.9
+          ]
+        ]
+      },
+      "anchor": [
+        -649.4,
+        246.3
+      ],
+      "visibleSegmentRange": [
+        [
+          92,
+          154
+        ]
+      ],
+      "visibleSegmentIds": [
+        "SEG_T5_T7"
+      ],
+      "scores": {
+        "overtakingView": 4,
+        "photoSpot": 4,
+        "shelter": 1,
+        "beginnerFriendly": 2
+      },
+      "highlights": [
+        {
+          "text": "官方 2026：C 区草坪可以看到 6 号发卡弯。",
+          "confidence": "verified"
+        },
+        {
+          "text": "车迷实测还能看到 5、6、7 三个弯。",
+          "confidence": "community"
+        }
+      ],
+      "pitfalls": [
+        {
+          "text": "草坪区无固定座位。",
+          "confidence": "verified"
+        },
+        {
+          "text": "无顶棚；下雨时草地泥泞，需带雨具。",
+          "confidence": "community"
+        },
+        {
+          "text": "禁止携带长柄伞。",
+          "confidence": "verified"
+        },
+        {
+          "text": "草地区通常没有大屏幕和广播，建议用手机看计时。",
+          "confidence": "community"
+        }
+      ],
+      "priceBand": {
+        "currency": "CNY",
+        "season": 2026,
+        "min": 480,
+        "max": 480,
+        "threeDay": 480,
+        "friday": null,
+        "saturday": null,
+        "sunday": null,
+        "note": "2026 官方 C/F/J 草地三日票 480，仅售三日票。仅供参考，以 2027 久事体育官方开票为准。"
+      },
+      "bestFor": [
+        "预算有限",
+        "看 6 号发夹弯"
+      ],
+      "transportTip": {
+        "gate2026": "2 号检票口",
+        "shuttle": null
+      },
+      "sourceNote": "2025、2026 官方草地只有 C、F、J。未收录 L 草地与 B 区草地。"
+    },
+    {
+      "id": "shanghai-grass-f",
+      "name": "F 草地",
+      "shortName": "F草",
+      "nameEn": "Grass F",
+      "category": "grass",
+      "parentId": null,
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            220.5,
+            292.5
+          ],
+          [
+            496.2,
+            -126.3
+          ],
+          [
+            428.8,
+            -169.4
+          ],
+          [
+            153.7,
+            248.5
+          ]
+        ]
+      },
+      "anchor": [
+        324.8,
+        61.3
+      ],
+      "visibleSegmentRange": [
+        [
+          321,
+          435
+        ],
+        [
+          272,
+          320
+        ]
+      ],
+      "visibleSegmentIds": [
+        "SEG_BACK_STRAIGHT",
+        "SEG_T11_T13"
+      ],
+      "scores": {
+        "overtakingView": 5,
+        "photoSpot": 3,
+        "shelter": 1,
+        "beginnerFriendly": 2
+      },
+      "highlights": [
+        {
+          "text": "官方 2026：F 区可以看到大直道上加速后的超车。官方原文写作「F 看台」，实为草地。",
+          "confidence": "verified"
+        }
+      ],
+      "pitfalls": [
+        {
+          "text": "草坪区无固定座位。",
+          "confidence": "verified"
+        },
+        {
+          "text": "无顶棚；下雨时草地泥泞，需带雨具。",
+          "confidence": "community"
+        },
+        {
+          "text": "禁止携带长柄伞。",
+          "confidence": "verified"
+        },
+        {
+          "text": "草地区通常没有大屏幕和广播。",
+          "confidence": "community"
+        }
+      ],
+      "priceBand": {
+        "currency": "CNY",
+        "season": 2026,
+        "min": 480,
+        "max": 480,
+        "threeDay": 480,
+        "friday": null,
+        "saturday": null,
+        "sunday": null,
+        "note": "2026 官方 C/F/J 草地三日票 480，仅售三日票。仅供参考，以 2027 久事体育官方开票为准。"
+      },
+      "bestFor": [
+        "看大直道高速通过和超车"
+      ],
+      "transportTip": {
+        "gate2026": "9 号检票口",
+        "shuttle": null
+      },
+      "sourceNote": "位置与票价来自 2026 官方资料。"
+    },
+    {
+      "id": "shanghai-grass-j",
+      "name": "J 草地",
+      "shortName": "J草",
+      "nameEn": "Grass J",
+      "category": "grass",
+      "parentId": null,
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [
+            667,
+            -673.2
+          ],
+          [
+            547.2,
+            -679.8
+          ],
+          [
+            542.2,
+            -589.9
+          ],
+          [
+            662.1,
+            -583.3
+          ]
+        ]
+      },
+      "anchor": [
+        604.6,
+        -631.5
+      ],
+      "visibleSegmentRange": [
+        [
+          436,
+          451
+        ],
+        [
+          321,
+          435
+        ],
+        [
+          452,
+          481
+        ]
+      ],
+      "visibleSegmentIds": [
+        "SEG_T14_T15",
+        "SEG_BACK_STRAIGHT",
+        "SEG_T16"
+      ],
+      "scores": {
+        "overtakingView": 4,
+        "photoSpot": 3,
+        "shelter": 1,
+        "beginnerFriendly": 2
+      },
+      "highlights": [
+        {
+          "text": "官方 2026：J 草坪可以看到与 H、K 类似的景观，同时有可能看到发车主直道场景。",
+          "confidence": "verified"
+        }
+      ],
+      "pitfalls": [
+        {
+          "text": "草坪区无固定座位。",
+          "confidence": "verified"
+        },
+        {
+          "text": "无顶棚；下雨时草地泥泞，需带雨具。",
+          "confidence": "community"
+        },
+        {
+          "text": "离赛道比看台远。",
+          "confidence": "community"
+        },
+        {
+          "text": "没有大屏幕或音响。",
+          "confidence": "community"
+        },
+        {
+          "text": "禁止携带长柄伞。",
+          "confidence": "verified"
+        }
+      ],
+      "priceBand": {
+        "currency": "CNY",
+        "season": 2026,
+        "min": 480,
+        "max": 480,
+        "threeDay": 480,
+        "friday": null,
+        "saturday": null,
+        "sunday": null,
+        "note": "2026 官方 C/F/J 草地三日票 480，仅售三日票。仅供参考，以 2027 久事体育官方开票为准。"
+      },
+      "bestFor": [
+        "看 14 号发夹弯",
+        "预算有限且想兼顾大直道末端"
+      ],
+      "transportTip": {
+        "gate2026": "9 号检票口",
+        "shuttle": "E 看台接驳车的 P5 上客点在 J 草地附近。"
+      },
+      "sourceNote": "位置与票价来自 2026 官方资料。"
+    }
+  ],
+  "transport": {
+    "metro": "乘地铁 11 号线到「上海赛车场站」。只有开往「花桥」方向的列车到站，不要坐成「嘉定北」方向。",
+    "walking": "出站后按现场指示步行入场。每天 10:00–12:00 是入场高峰。必须携带购票时本人有效身份证件原件。",
+    "exitTips": [
+      "散场建议错峰 30 分钟。",
+      "也可步行约 1.2 公里到 11 号线白银路站乘车分流。",
+      "2026 年末班车参考：往花桥方向 23:25，往迪士尼方向 22:19。",
+      "2026 年看台观众开放 1、2、6、9 号检票口：1 号口推荐 A、B、K；2 号口推荐 B、C；6 号口推荐 E；9 号口推荐 F、H、J。",
+      "以上交通与检票安排均为 2026 年信息，2027 年是否沿用待核实。"
+    ]
+  },
+  "disclaimer": "参考信息，非官方售票渠道。票价为 2026 官方三日票参考带，请以 2027 久事体育官方开票为准。赛道轮廓来自开源数据，非官方数据；本产品与 Formula 1 官方无关联。",
+  "venueName": "上海国际赛车场"
+}

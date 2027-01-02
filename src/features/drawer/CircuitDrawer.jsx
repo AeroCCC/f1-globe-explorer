@@ -12,6 +12,7 @@ import { CircuitAiTab } from './CircuitAiTab'
 import { CircuitCalendarTab } from './CircuitCalendarTab'
 import { CircuitHistoryTab } from './CircuitHistoryTab'
 import { CircuitOverviewTab } from './CircuitOverviewTab'
+import { GrandstandGuide } from '../grandstands/GrandstandGuide.jsx'
 import { resolveAiGenerationErrorMessage } from './aiGenerationError'
 import { drawerTabs, getCircuitTabModel } from './circuitTabContent'
 import { getAiGenerateActionState } from './aiGenerateAction'
@@ -29,6 +30,9 @@ export function CircuitDrawer({
   compareIds = [],
   onToggleCompare,
   onOpenCompare,
+  grandstandGuideOpen = false,
+  onOpenGrandstandGuide,
+  onCloseGrandstandGuide,
 }) {
   const [generatedAiInsight, setGeneratedAiInsight] = useState(null)
   const [aiGenerationState, setAiGenerationState] = useState({ status: 'idle', message: '' })
@@ -210,6 +214,7 @@ export function CircuitDrawer({
           circuit={circuit}
           activeTab={activeTab}
           onTabChange={onTabChange}
+          onOpenGrandstandGuide={onOpenGrandstandGuide}
           generatedAiInsight={generatedAiInsight?.circuitId === circuit.circuitId ? generatedAiInsight : null}
           aiGenerationState={aiGenerationState}
           onGenerateAiInsight={handleGenerateAiInsight}
@@ -221,6 +226,11 @@ export function CircuitDrawer({
         />
       </section>
       </aside>
+      <GrandstandGuide
+        circuitId={circuit.circuitId}
+        open={open && grandstandGuideOpen}
+        onClose={onCloseGrandstandGuide}
+      />
     </>
   )
 }
@@ -229,6 +239,7 @@ function DrawerTabContent({
   circuit,
   activeTab,
   onTabChange,
+  onOpenGrandstandGuide,
   generatedAiInsight,
   aiGenerationState,
   onGenerateAiInsight,
@@ -237,7 +248,15 @@ function DrawerTabContent({
   const model = getCircuitTabModel(circuit, activeTab)
 
   if (activeTab === 'overview') {
-    return <CircuitOverviewTab model={model} onTabChange={onTabChange} />
+    return (
+      <CircuitOverviewTab
+        model={model}
+        onTabChange={onTabChange}
+        circuitId={circuit.circuitId}
+        circuitName={circuit.displayName}
+        onOpenGrandstandGuide={onOpenGrandstandGuide}
+      />
+    )
   }
 
   if (activeTab === 'history') {
@@ -258,7 +277,15 @@ function DrawerTabContent({
     )
   }
 
-  return <CircuitOverviewTab model={getCircuitTabModel(circuit, 'overview')} onTabChange={onTabChange} />
+  return (
+    <CircuitOverviewTab
+      model={getCircuitTabModel(circuit, 'overview')}
+      onTabChange={onTabChange}
+      circuitId={circuit.circuitId}
+      circuitName={circuit.displayName}
+      onOpenGrandstandGuide={onOpenGrandstandGuide}
+    />
+  )
 }
 
 function createAiModel(baseModel, circuitId, generatedAiInsight, generationState, generateAction) {
