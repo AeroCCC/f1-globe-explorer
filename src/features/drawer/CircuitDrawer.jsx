@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { generateAiInsight } from '../api/aiInsightClient'
+import { CURRENT_SEASON_LABEL } from '../circuits/circuitSeed'
 import {
   buildCircuitSharePayload,
   canShareContent,
@@ -146,7 +147,7 @@ export function CircuitDrawer({
         </div>
         <div>
           <span>当前赛季</span>
-          <strong>{circuit.isCurrentSeason ? '已确认' : '未启用'}</strong>
+          <strong>{circuit.isCurrentSeason ? CURRENT_SEASON_LABEL : '未启用'}</strong>
         </div>
       </div>
 

@@ -7,6 +7,7 @@ import {
   shareContent,
   triggerHaptic,
 } from '../../platform/nativeBridge'
+import { CURRENT_SEASON_LABEL } from '../circuits/circuitSeed'
 import { buildCircuitCompareModel } from './circuitCompare'
 
 function formatLength(value) {
@@ -267,7 +268,7 @@ function SpecColumn({ circuit, calendar }) {
           <dd>{circuit.firstGrandPrix}</dd>
         </div>
         <div>
-          <dt>2026 轮次</dt>
+          <dt>{CURRENT_SEASON_LABEL}轮次</dt>
           <dd>{calendar?.status === 'ready' ? `第 ${calendar.round} 站` : calendar?.title ?? '读取中'}</dd>
         </div>
         <div>

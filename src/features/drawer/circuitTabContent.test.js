@@ -124,6 +124,19 @@ describe('getCircuitTabModel', () => {
     })
   })
 
+  it('uses current static preview copy for circuits without a dedicated AI seed', () => {
+    const monaco = circuitSeed.find((circuit) => circuit.circuitId === 'monaco')
+    const model = getCircuitTabModel(monaco, 'ai')
+    const previewText = Object.values(model.insight).join('\n')
+
+    expect(model.modelName).toBe('静态预览')
+    expect(model.generatedAt).toBe('等待生成')
+    expect(previewText).toContain('生成 AI 解读')
+    expect(previewText).not.toContain('正式 AI 模块接入后')
+    expect(previewText).not.toContain('接入后进一步细化')
+    expect(previewText).not.toContain('等待后端接入')
+  })
+
   it('returns an empty state for unsupported or missing tab data', () => {
     expect(getCircuitTabModel({ ...marinaBay, history: null }, 'history')).toMatchObject({
       status: 'empty',

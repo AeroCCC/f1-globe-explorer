@@ -89,6 +89,33 @@ describe('AI insight service', () => {
     expect(deepseekClient.createJsonCompletion).not.toHaveBeenCalled()
   })
 
+  it('returns a static preview that describes on-demand generation instead of unfinished AI copy', async () => {
+    const monaco = circuitSeed.find((circuit) => circuit.circuitId === 'monaco')
+    const service = createAiInsightService({
+      repository: { getInsight: async () => null },
+      deepseekClient: { createJsonCompletion: vi.fn() },
+      getCircuitDetail: async () => ({ data: monaco }),
+      getCircuitHistory: async () => ({ data: { recentWinners: [] } }),
+      getCircuitCalendar: async () => ({ data: { season: 2026 } }),
+    })
+
+    const result = await service.getInsight('monaco')
+    const previewText = Object.values(result.data.insight).join('\n')
+
+    expect(result.data).toMatchObject({
+      cached: false,
+      modelName: '静态预览',
+      generatedAt: '等待生成',
+    })
+    expect(result.meta.source).toBe('static-preview')
+    expect(previewText).toContain('静态赛道资料')
+    expect(previewText).toContain('生成 AI 解读')
+    expect(previewText).toContain('缓存')
+    expect(previewText).not.toContain('正式 AI 模块接入后')
+    expect(previewText).not.toContain('接入后进一步细化')
+    expect(previewText).not.toContain('等待后端接入')
+  })
+
   it('generates, validates, and caches a new insight when cache is empty', async () => {
     const repository = {
       getInsight: vi.fn(async () => null),

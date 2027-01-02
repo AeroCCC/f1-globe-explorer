@@ -60,5 +60,6 @@ describe('circuit compare resources', () => {
       status: 'loading',
       title: '正在加载',
     })
+    expect(createCompareResourceLoading('calendar').message).toBe('2026 赛季赛历读取中。')
   })
 })

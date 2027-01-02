@@ -456,15 +456,16 @@ function createInsightResult(circuitId, insight, { cached, modelName, generatedA
 }
 
 function createFallbackAiInsight(circuit) {
+  // GET 未命中缓存时只返回静态预览；完整工程解读由 POST 按需生成并写入缓存。
   return {
-    summary: `${circuit.displayName}是一条${circuit.trackTypeLabel}，当前先展示基于静态赛道资料的预览解读。`,
+    summary: `${circuit.displayName}是一条${circuit.trackTypeLabel}，当前展示基于静态赛道资料的基础预览。`,
     trackFeature: circuit.overview,
-    carSetup: '正式 AI 模块接入后，将结合赛道结构、历史结果和赛历信息生成更完整的调校分析。',
-    tyreAndBrakeLoad: '轮胎与刹车负荷会结合弯角数量、制动区和历史退化表现进一步分析。',
-    overtakingAndRacePace: '超车难度和比赛节奏会在历史结果与赛历信息接入后进一步细化。',
-    driverRequirement: '车手要求会根据赛道类型、弯道数量和比赛环境补充。',
-    strategyRisk: '策略风险将在历史数据、赛道位置和当前赛季赛历接入后进一步细化。',
+    carSetup: '点击「生成 AI 解读」后，将由服务端结合赛道结构、历史结果和赛历信息生成完整调校分析并缓存。',
+    tyreAndBrakeLoad: '当前为基础预览。完整的轮胎与刹车负荷分析会在生成 AI 解读后给出并写入缓存。',
+    overtakingAndRacePace: '当前为基础预览。完整的超车难度与比赛节奏分析会在生成 AI 解读后给出并写入缓存。',
+    driverRequirement: '当前为基础预览。完整的车手要求分析会在生成 AI 解读后给出并写入缓存。',
+    strategyRisk: '当前为基础预览。完整的策略风险分析会在生成 AI 解读后给出并写入缓存。',
     dataConfidence: '低',
-    dataNotes: '当前为静态预览，主要来自赛道基础字段和本地种子数据，不代表 DeepSeek 生成结论。',
+    dataNotes: '当前为静态预览，主要来自赛道基础字段和本地种子数据。点击「生成 AI 解读」后由服务端按需生成并缓存完整工程解读。',
   }
 }

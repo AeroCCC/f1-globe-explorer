@@ -13,7 +13,7 @@
 - 右侧详情抽屉四个标签页：概览 / 历史冠军 / 赛历 / AI 工程解读。
 - 底部状态栏，展示赛季、已加载赛道数、当前选中赛道、数据来源与连接状态。
 - 数据库优先读取，缺失时回退到静态种子数据。
-- Jolpica 历史正赛冠军导入。现行 23 站中，马德里没有往年完赛结果；其余可映射赛道（含雪邦）可以导入。相对 2025-06 初版赛历，巴林大奖赛改在马来西亚雪邦举行，沙特阿拉伯站取消。
+- Jolpica 历史正赛冠军导入。现行 23 站（含马德里与雪邦）都可以按映射导入。相对 2025-06 初版赛历，巴林大奖赛改在马来西亚雪邦举行，沙特阿拉伯站取消。
 - DeepSeek 结构化中文 AI 赛道工程分析，覆盖赛道特性、调校重点、轮胎与刹车、超车节奏、车手要求、策略风险、数据可信度与数据说明。
 
 ## 技术栈
@@ -110,7 +110,20 @@ npm run db:import:history
 npm run db:verify
 ```
 
-`db:import:history` 从 Jolpica/Ergast 兼容接口导入当前 23 个分站的历史正赛冠军结果，写入 `races` 与 `race_results`。该命令可重复执行，已有记录按 `circuit_id + season + round` 幂等更新。马德里站是 2026 新赛道，当前数据源没有往年完赛结果，因此保持空历史状态。雪邦站使用 Jolpica 的 `sepang` 记录，不复用萨基尔巴林赛道的历史。
+`db:import:history` 从 Jolpica/Ergast 兼容接口导入当前 23 个分站的历史正赛冠军结果，写入 `races` 与 `race_results`。该命令可重复执行，已有记录按 `circuit_id + season + round` 幂等更新。马德里站使用 Jolpica 的 `madring` 记录，可导入 2026 西班牙大奖赛冠军。雪邦站使用 Jolpica 的 `sepang` 记录，不复用萨基尔巴林赛道的历史。
+
+线上剩余 13 站的 AI 解读缓存可用下面的脚本按需预热。脚本只顺序请求公开 API，不读取也不打印任何密钥：
+
+```powershell
+# 先 dry-run，只检查哪些站尚未命中缓存
+npm run ai:warmup -- --base-url https://f1-globe-zeta.vercel.app --dry-run
+
+# 仅对 cached: false 的站点顺序 POST，并再用 GET 核验缓存
+npm run ai:warmup -- --base-url https://f1-globe-zeta.vercel.app
+
+# 只校验这 13 站是否都已命中缓存
+npm run ai:warmup -- --base-url https://f1-globe-zeta.vercel.app --verify-only
+```
 
 `db:seed` 会写入当前静态 seed，并把不在这份 seed 里、仍标成当前赛季的旧赛道（例如已移出 2026 赛历的萨基尔与吉达）改为非当前赛季，避免列表继续把它们算进本季。`db:verify` 会校验当前赛季赛道数量和站次与静态 seed 一致，不一致时以非 0 状态退出。
 

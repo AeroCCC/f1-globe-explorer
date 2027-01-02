@@ -1,5 +1,5 @@
 import { readCircuitSearchShortcutLabel } from '../app-state/useCircuitSearch'
-import { CURRENT_SEASON } from '../circuits/circuitSeed'
+import { CURRENT_SEASON_LABEL } from '../circuits/circuitSeed'
 
 const dataSourceLabels = {
   database: '数据库 / DeepSeek',
@@ -33,7 +33,7 @@ export function BottomStatusBar({
     <footer className="bottomStatusBar" aria-label="应用状态">
       <span className="copyright">© 2026 F1 全球赛道探索器</span>
       <span className="statusMeta">
-        赛季：<strong>{CURRENT_SEASON}</strong>
+        <strong>{CURRENT_SEASON_LABEL}</strong>
       </span>
       <span className="statusMeta">
         已加载赛道：<strong>{circuitCount}</strong>

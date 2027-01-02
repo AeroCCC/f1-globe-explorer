@@ -79,6 +79,7 @@ describe('CircuitCompareModal', () => {
     expect(html).toContain('barList')
     expect(html).toContain('夏尔·勒克莱尔')
     expect(html).toContain('车手胜场')
+    expect(html).toContain('2026 赛季轮次')
   })
 
   it('renders a second-slot selector and empty history state when data is missing', () => {
