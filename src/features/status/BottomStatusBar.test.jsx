@@ -19,6 +19,7 @@ describe('BottomStatusBar', () => {
     expect(html).toContain('DeepSeek')
     expect(html).toContain('在线就绪')
     expect(html).toContain('已加载赛道：<strong>23</strong>')
+    expect(html).toContain('2026 赛季')
   })
 
   it('shows a fallback state when the frontend is using static seed data', () => {

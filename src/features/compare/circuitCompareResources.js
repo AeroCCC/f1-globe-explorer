@@ -1,4 +1,4 @@
-import { CURRENT_SEASON } from '../circuits/circuitSeed'
+import { CURRENT_SEASON, CURRENT_SEASON_LABEL } from '../circuits/circuitSeed'
 import { detailSeed } from '../circuits/detailSeed'
 
 const settledStatuses = ['ready', 'empty', 'loading']
@@ -22,7 +22,7 @@ export function createCompareResourceLoading(resourceKey) {
   return {
     status: 'loading',
     title: '正在加载',
-    message: resourceKey === 'calendar' ? '2026 赛历读取中。' : '历史战绩读取中。',
+    message: resourceKey === 'calendar' ? `${CURRENT_SEASON_LABEL}赛历读取中。` : '历史战绩读取中。',
   }
 }
 
@@ -97,7 +97,7 @@ export function resolveCompareCalendar(circuit, apiCalendar) {
     return {
       status: 'empty',
       title: '暂无赛历',
-      message: '请选择赛道后查看 2026 赛期。',
+      message: `请选择赛道后查看 ${CURRENT_SEASON_LABEL}赛期。`,
     }
   }
 

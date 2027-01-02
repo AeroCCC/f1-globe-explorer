@@ -1,4 +1,7 @@
-export const CURRENT_SEASON = 2026
+import { CURRENT_SEASON_CALENDAR } from './seasonConfig.js'
+
+// 继续从本文件导出，避免前后端现有引用一次性改散。
+export { CURRENT_SEASON, CURRENT_SEASON_LABEL } from './seasonConfig.js'
 
 const baseCircuitSeed = [
   {
@@ -880,37 +883,11 @@ const localizedCircuitContent = {
   },
 }
 
-export const SEASON_ROUNDS_2026 = {
-  albert_park: 1,
-  shanghai: 2,
-  suzuka: 3,
-  miami: 4,
-  gilles_villeneuve: 5,
-  monaco: 6,
-  barcelona_catalunya: 7,
-  red_bull_ring: 8,
-  silverstone: 9,
-  spa: 10,
-  hungaroring: 11,
-  zandvoort: 12,
-  monza: 13,
-  madring: 14,
-  baku: 15,
-  sepang: 16,
-  marina_bay: 17,
-  cota: 18,
-  hermanos_rodriguez: 19,
-  interlagos: 20,
-  las_vegas: 21,
-  lusail: 22,
-  yas_marina: 23,
-}
-
-function assertExplicitSeasonRounds(circuits) {
+function assertExplicitSeasonRounds(circuits, seasonRounds) {
   const seenRounds = new Set()
 
   for (const circuit of circuits) {
-    const seasonRound = SEASON_ROUNDS_2026[circuit.circuitId]
+    const seasonRound = seasonRounds[circuit.circuitId]
 
     if (!Number.isInteger(seasonRound)) {
       throw new Error(`Missing explicit season round for ${circuit.circuitId}`)
@@ -930,10 +907,23 @@ function assertExplicitSeasonRounds(circuits) {
   }
 }
 
-export const circuitSeed = baseCircuitSeed.map((circuit) => ({
-  ...circuit,
-  seasonRound: SEASON_ROUNDS_2026[circuit.circuitId],
-  ...localizedCircuitContent[circuit.circuitId],
-}))
+const catalogById = Object.fromEntries(baseCircuitSeed.map((circuit) => [circuit.circuitId, circuit]))
 
-assertExplicitSeasonRounds(circuitSeed)
+// 当前赛季赛历决定上场赛道与站次；物理赛道资料仍留在 catalog 中复用。
+export const circuitSeed = Object.entries(CURRENT_SEASON_CALENDAR.rounds)
+  .sort((left, right) => left[1] - right[1])
+  .map(([circuitId, seasonRound]) => {
+    const circuit = catalogById[circuitId]
+    if (!circuit) {
+      throw new Error(`Missing circuit catalog entry for ${circuitId}`)
+    }
+
+    return {
+      ...circuit,
+      isCurrentSeason: true,
+      seasonRound,
+      ...localizedCircuitContent[circuitId],
+    }
+  })
+
+assertExplicitSeasonRounds(circuitSeed, CURRENT_SEASON_CALENDAR.rounds)

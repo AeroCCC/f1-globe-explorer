@@ -20,6 +20,7 @@
     "db:migrate": "node server/db/migrate.js",
     "db:seed": "node server/db/seed.js",
     "db:import:history": "node server/db/importHistory.js",
+    "ai:warmup": "node scripts/warmupAiInsightCache.js",
     "db:verify": "node server/db/verify.js",
     "preview": "vite preview"
   },

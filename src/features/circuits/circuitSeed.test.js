@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { circuitSeed, CURRENT_SEASON } from './circuitSeed'
+import { CURRENT_SEASON_CALENDAR, CURRENT_SEASON_LABEL, SEASON_CALENDARS } from './seasonConfig'
 
 const requiredFields = [
   'circuitId',
@@ -64,9 +65,14 @@ describe('circuitSeed', () => {
 
   it('assigns seasonRound from an explicit round table instead of array index', () => {
     const source = readFileSync(new URL('./circuitSeed.js', import.meta.url), 'utf8')
+    const seasonSource = readFileSync(new URL('./seasonConfig.js', import.meta.url), 'utf8')
 
-    expect(source).toMatch(/SEASON_ROUNDS_2026/)
+    expect(seasonSource).toMatch(/SEASON_CALENDARS/)
+    expect(source).toMatch(/CURRENT_SEASON_CALENDAR/)
     expect(source).not.toMatch(/seasonRound:\s*index\s*\+\s*1/)
+    expect(CURRENT_SEASON_LABEL).toBe('2026 赛季')
+    expect(CURRENT_SEASON_CALENDAR.rounds).toEqual(official2026Rounds)
+    expect(SEASON_CALENDARS[2026].year).toBe(2026)
 
     for (const circuit of circuitSeed) {
       expect(circuit.seasonRound).toBe(official2026Rounds[circuit.circuitId])

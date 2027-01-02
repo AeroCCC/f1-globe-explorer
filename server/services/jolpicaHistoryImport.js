@@ -21,6 +21,8 @@ export const JOLPICA_CIRCUIT_IDS = {
   hungaroring: 'hungaroring',
   zandvoort: 'zandvoort',
   monza: 'monza',
+  // 马德里使用 Jolpica 的 madring 记录，可导入 2026 西班牙大奖赛冠军。
+  madring: 'madring',
   baku: 'baku',
   sepang: 'sepang',
   marina_bay: 'marina_bay',
@@ -32,9 +34,8 @@ export const JOLPICA_CIRCUIT_IDS = {
   yas_marina: 'yas_marina',
 }
 
-export const JOLPICA_UNAVAILABLE_CIRCUITS = {
-  madring: '2026 new venue; Jolpica/Ergast has no historical race winner results for this circuit yet',
-}
+// 保留空表，便于以后对确实没有 Jolpica 成绩的赛道做显式跳过。
+export const JOLPICA_UNAVAILABLE_CIRCUITS = {}
 
 const PAGE_LIMIT = 100
 // Short gap so a back-to-back history import does not trip Jolpica's burst limit

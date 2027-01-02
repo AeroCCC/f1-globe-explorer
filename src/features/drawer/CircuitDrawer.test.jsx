@@ -21,6 +21,7 @@ describe('CircuitDrawer compare entry', () => {
     )
 
     expect(html).toContain('加入对比')
+    expect(html).toContain('2026 赛季')
     expect(html).not.toContain('开始对比')
     expect(html).toContain('drawerCompareActions')
     expect(html).not.toContain('分享')

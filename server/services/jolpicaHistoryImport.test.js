@@ -50,7 +50,9 @@ describe('Jolpica history import service', () => {
     expect(JOLPICA_CIRCUIT_IDS.jeddah).toBe('jeddah')
     expect(seedIds).not.toContain('bahrain')
     expect(seedIds).not.toContain('jeddah')
-    expect(JOLPICA_UNAVAILABLE_CIRCUITS.madring).toContain('2026 new venue')
+    // 马德里已有 2026 正赛冠军，必须走 Jolpica 映射，不能再默认跳过。
+    expect(JOLPICA_CIRCUIT_IDS.madring).toBe('madring')
+    expect(JOLPICA_UNAVAILABLE_CIRCUITS).not.toHaveProperty('madring')
   })
 
   it('builds normalized historical winner records from Jolpica races', () => {
@@ -125,6 +127,83 @@ describe('Jolpica history import service', () => {
     })
   })
 
+  it('imports the 2026 Spanish Grand Prix winner for madring through the default Jolpica path', async () => {
+    const requested = []
+    const imported = []
+    const jolpicaClient = {
+      getCircuitWinnerResults: async (jolpicaCircuitId) => {
+        requested.push(jolpicaCircuitId)
+        return {
+          MRData: {
+            total: '1',
+            RaceTable: {
+              Races: [
+                {
+                  season: '2026',
+                  round: '14',
+                  raceName: 'Spanish Grand Prix',
+                  date: '2026-09-13',
+                  Circuit: {
+                    Location: {
+                      locality: 'Madrid',
+                      country: 'Spain',
+                    },
+                  },
+                  Results: [
+                    {
+                      position: '1',
+                      Driver: {
+                        givenName: 'Andrea Kimi',
+                        familyName: 'Antonelli',
+                      },
+                      Constructor: {
+                        name: 'Mercedes',
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        }
+      },
+    }
+
+    const result = await importCircuitHistories({
+      circuits: [{ circuitId: 'madring' }],
+      jolpicaClient,
+      raceRepository: {
+        upsertRaceWinners: async (records) => {
+          imported.push(...records)
+        },
+      },
+      requestSpacingMs: 0,
+    })
+
+    expect(requested).toEqual(['madring'])
+    expect(imported).toEqual([
+      {
+        circuitId: 'madring',
+        season: 2026,
+        round: 14,
+        raceName: 'Spanish Grand Prix',
+        raceDate: '2026-09-13',
+        location: 'Madrid, Spain',
+        raceStatus: 'completed',
+        driverName: 'Andrea Kimi Antonelli',
+        constructorName: 'Mercedes',
+        position: 1,
+        source: 'jolpica',
+      },
+    ])
+    expect(result).toEqual({
+      importedRaces: 1,
+      circuits: [{ circuitId: 'madring', jolpicaCircuitId: 'madring', importedRaces: 1 }],
+      skipped: [],
+      errors: [],
+    })
+  })
+
   it('skips circuits with explicit unavailable Jolpica history reasons', async () => {
     const requested = []
     const jolpicaClient = {
@@ -139,6 +218,9 @@ describe('Jolpica history import service', () => {
 
     const result = await importCircuitHistories({
       circuits: [{ circuitId: 'madring' }],
+      unavailableCircuitReasons: {
+        madring: 'explicit skip for test coverage',
+      },
       jolpicaClient,
       raceRepository,
     })
@@ -150,7 +232,7 @@ describe('Jolpica history import service', () => {
       skipped: [
         {
           circuitId: 'madring',
-          reason: '2026 new venue; Jolpica/Ergast has no historical race winner results for this circuit yet',
+          reason: 'explicit skip for test coverage',
         },
       ],
       errors: [],

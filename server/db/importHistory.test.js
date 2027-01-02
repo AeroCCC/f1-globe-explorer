@@ -41,7 +41,7 @@ describe('history import CLI entry', () => {
     const summary = {
       importedRaces: 2,
       circuits: [{ circuitId: 'monaco', jolpicaCircuitId: 'monaco', importedRaces: 2 }],
-      skipped: [{ circuitId: 'madring', reason: '2026 new venue' }],
+      skipped: [{ circuitId: 'example_unavailable', reason: 'explicit skip' }],
       errors: [],
     }
     const lines = []
