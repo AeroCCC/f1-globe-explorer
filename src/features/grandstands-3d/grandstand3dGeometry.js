@@ -18,6 +18,7 @@ import {
   standPolyline,
   wrapIndex,
 } from './grandstand3dMath.js'
+import { GROUND_BOUNDS } from './venueAnchors.js'
 
 function pushVertex(positions, normals, colors, point, normal, color) {
   positions.push(point[0], point[1], point[2])
@@ -57,23 +58,13 @@ function ribbonGeometry(points, elevations, innerOffset, outerOffset, yLift, col
   return geometry
 }
 
-export function createGroundGeometry(points) {
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
-  for (const [x, y] of points) {
-    minX = Math.min(minX, x)
-    minY = Math.min(minY, y)
-    maxX = Math.max(maxX, x)
-    maxY = Math.max(maxY, y)
-  }
-  const pad = 180
+export function createGroundGeometry() {
+  const { minX, maxX, minY, maxY } = GROUND_BOUNDS
   const corners = [
-    enuToThree(minX - pad, minY - pad, -0.04),
-    enuToThree(maxX + pad, minY - pad, -0.04),
-    enuToThree(maxX + pad, maxY + pad, -0.04),
-    enuToThree(minX - pad, maxY + pad, -0.04),
+    enuToThree(minX, minY, -0.04),
+    enuToThree(maxX, minY, -0.04),
+    enuToThree(maxX, maxY, -0.04),
+    enuToThree(minX, maxY, -0.04),
   ]
   const geometry = new BufferGeometry()
   const positions = corners.flat()
@@ -87,10 +78,42 @@ export function createTrackRibbon(points, elevations) {
   return ribbonGeometry(points, elevations, -TRACK_HALF_WIDTH_M, TRACK_HALF_WIDTH_M, 0.02, '#2b2f36')
 }
 
-export function createKerbRibbons(points, elevations) {
+function classKerbGeometry(points, elevations, classes, side) {
+  const positions = []
+  const normals = []
+  const colors = []
+  const indices = []
+  const count = points.length
+  const inner = side * TRACK_HALF_WIDTH_M
+  const outer = side * (TRACK_HALF_WIDTH_M + KERB_WIDTH_M)
+  for (let i = 0; i <= count; i += 1) {
+    const index = i % count
+    const [nx, ny] = leftNormalAt(points, index)
+    const elev = (elevations[index] ?? 0) + 0.03
+    const straight = !classes || classes[index] === 'straight'
+    const stripe = straight ? '#F4F1EA' : i % 2 === 0 ? '#D7263D' : '#F4F1EA'
+    const paint = new Color(stripe)
+    const a = enuToThree(points[index][0] + nx * inner, points[index][1] + ny * inner, elev)
+    const b = enuToThree(points[index][0] + nx * outer, points[index][1] + ny * outer, elev)
+    pushVertex(positions, normals, colors, a, [0, 1, 0], paint)
+    pushVertex(positions, normals, colors, b, [0, 1, 0], paint)
+  }
+  for (let i = 0; i < count; i += 1) {
+    const a = i * 2
+    indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3))
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3))
+  geometry.setIndex(indices)
+  return geometry
+}
+
+export function createKerbRibbons(points, elevations, classes) {
   return {
-    left: ribbonGeometry(points, elevations, TRACK_HALF_WIDTH_M, TRACK_HALF_WIDTH_M + KERB_WIDTH_M, 0.03, '#d7263d'),
-    right: ribbonGeometry(points, elevations, -(TRACK_HALF_WIDTH_M + KERB_WIDTH_M), -TRACK_HALF_WIDTH_M, 0.03, '#d7263d'),
+    left: classKerbGeometry(points, elevations, classes, 1),
+    right: classKerbGeometry(points, elevations, classes, -1),
   }
 }
 
@@ -120,7 +143,7 @@ export function createFenceRibbon(points, elevations, side = 1) {
     const top = enuToThree(x, y, elev + 2.4)
     positions.push(...bottom, ...top)
     normals.push(nx, 0, -ny, nx, 0, -ny)
-    uvs.push(i / 8, 0, i / 8, 1)
+    uvs.push(i / 2, 0, i / 2, 2)
   }
   for (let i = 0; i < count; i += 1) {
     const a = i * 2
@@ -180,7 +203,7 @@ export function createGrandstandGeometry(points, elevations, stand) {
   const rows = view3d.kind === 'grass' ? 3 : (view3d.rows?.max ?? 12)
   const tread = view3d.kind === 'grass' ? (view3d.slopeDepthM ?? 18) / 3 : (view3d.treadDepth ?? 0.82)
   const riser = view3d.kind === 'grass' ? 0.7 : (view3d.riserHeight ?? 0.45)
-  const groundY = 0
+  const groundY = -0.2
 
   for (let s = 0; s < samples - 1; s += 1) {
     const t0 = s / (samples - 1)
@@ -350,14 +373,6 @@ export function minGeometryY(geometry) {
   let minY = Infinity
   for (let i = 0; i < position.count; i += 1) minY = Math.min(minY, position.getY(i))
   return minY
-}
-
-export function pitBuildingBoxes() {
-  // 主直道对面维修区体块，只表达遮挡，不还原官方建筑。
-  return [
-    { center: [40, -318], size: [220, 18, 16] },
-    { center: [-160, -338], size: [140, 14, 12] },
-  ]
 }
 
 export { wrapIndex }

@@ -26,9 +26,3 @@ export function disposeMaterial(material) {
   material.dispose?.()
 }
 
-export function disposeTracked(resources = []) {
-  for (const item of resources) {
-    item?.dispose?.()
-  }
-  resources.length = 0
-}
