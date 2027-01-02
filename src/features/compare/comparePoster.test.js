@@ -15,6 +15,7 @@ const spa = circuitSeed.find((circuit) => circuit.circuitId === 'spa')
 
 function createMockCanvas() {
   const texts = []
+  const counts = { closePath: 0 }
   const canvas = {
     width: 0,
     height: 0,
@@ -25,7 +26,9 @@ function createMockCanvas() {
         moveTo() {},
         lineTo() {},
         stroke() {},
-        closePath() {},
+        closePath() {
+          counts.closePath += 1
+        },
         setLineDash() {},
         fillText(text) {
           texts.push(String(text))
@@ -39,6 +42,7 @@ function createMockCanvas() {
       }
     },
     texts,
+    counts,
   }
   return canvas
 }
@@ -62,5 +66,19 @@ describe('comparePoster', () => {
     expect(canvas.texts).toContain(COMPARE_POSTER_DISCLAIMER)
     expect(canvas.texts).toContain('MODE 1:1 OVERLAY')
     expect(comparePosterFilename(monaco, spa)).toBe('f1-compare-monaco-spa.png')
+  })
+
+  it('does not close curvature segments, so hairpins are not joined by chords', async () => {
+    const canvas = createMockCanvas()
+    await drawComparePoster(canvas, {
+      leftCircuit: monaco,
+      rightCircuit: spa,
+      leftLayout: monacoLayout,
+      rightLayout: spaLayout,
+      mode: 'side',
+      curvature: true,
+    })
+
+    expect(canvas.counts.closePath).toBe(0)
   })
 })

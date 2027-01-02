@@ -8,7 +8,23 @@ import {
 } from './androidBackButton'
 
 describe('getAndroidBackButtonAction', () => {
-  it('closes only the topmost overlay: grandstand guide, then search, then compare, then drawer', () => {
+  it('closes only the topmost overlay: poster preview, then grandstand guide, then search, then compare, then drawer', () => {
+    expect(
+      getAndroidBackButtonAction({
+        posterPreviewOpen: true,
+        compareOpen: true,
+        drawerOpen: true,
+      }).type,
+    ).toBe('close-poster-preview')
+
+    expect(
+      getAndroidBackButtonAction({
+        posterPreviewOpen: false,
+        compareOpen: true,
+        drawerOpen: true,
+      }).type,
+    ).toBe('close-compare')
+
     expect(
       getAndroidBackButtonAction({
         grandstandGuideOpen: true,
@@ -67,6 +83,7 @@ describe('getAndroidBackButtonAction', () => {
     expect(isAndroidRootOverlayOpen({ compareOpen: true })).toBe(true)
     expect(isAndroidRootOverlayOpen({ drawerOpen: true })).toBe(true)
     expect(isAndroidRootOverlayOpen({ grandstandGuideOpen: true })).toBe(true)
+    expect(isAndroidRootOverlayOpen({ posterPreviewOpen: true })).toBe(true)
     expect(isAndroidRootOverlayOpen({})).toBe(false)
   })
 })

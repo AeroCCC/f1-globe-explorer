@@ -10,6 +10,7 @@ describe('ComparePosterPreview', () => {
     expect(html).toContain('长按图片保存到相册')
     expect(html).toContain('blob:preview')
     expect(html).toContain('关闭预览')
+    expect(html).toContain('分享文字')
   })
 
   it('renders nothing when closed', () => {

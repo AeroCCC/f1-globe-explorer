@@ -3,7 +3,6 @@ import {
   CURVATURE_CLASS_COLORS,
   closedClassPolylines,
   createSharedScaleProjector,
-  pointsToSvgPath,
   sharedScaleSpanM,
 } from '../circuit-layouts/circuitLayoutMath.js'
 import {
@@ -50,7 +49,7 @@ function drawGrid(ctx, width, height) {
   }
 }
 
-function strokePolyline(ctx, points, project, { color, dashed = false, width = 4 } = {}) {
+function strokePolyline(ctx, points, project, { color, dashed = false, width = 4, closed = false } = {}) {
   if (!points?.length) return
   ctx.beginPath()
   points.forEach((point, index) => {
@@ -58,7 +57,8 @@ function strokePolyline(ctx, points, project, { color, dashed = false, width = 4
     if (index === 0) ctx.moveTo(x, y)
     else ctx.lineTo(x, y)
   })
-  ctx.closePath()
+  // 只有单色整圈才闭合；曲率分段若 closePath，发夹弯两端会被弦线直连。
+  if (closed) ctx.closePath()
   ctx.strokeStyle = color
   ctx.lineWidth = width
   ctx.lineJoin = 'round'
@@ -71,7 +71,7 @@ function strokePolyline(ctx, points, project, { color, dashed = false, width = 4
 function drawLayout(ctx, layout, project, { color, dashed, curvature }) {
   if (!layout?.points?.length) return
   if (!curvature) {
-    strokePolyline(ctx, layout.points, project, { color, dashed, width: 5 })
+    strokePolyline(ctx, layout.points, project, { color, dashed, width: 5, closed: true })
     return
   }
   const runs = closedClassPolylines(layout.points, layout.classes)
@@ -80,6 +80,7 @@ function drawLayout(ctx, layout, project, { color, dashed, curvature }) {
       color: CURVATURE_CLASS_COLORS[run.className] ?? color,
       dashed,
       width: 5,
+      closed: false,
     })
   }
 }
@@ -227,9 +228,4 @@ export function comparePosterFilename(leftCircuit, rightCircuit) {
   const left = leftCircuit?.circuitId || 'left'
   const right = rightCircuit?.circuitId || 'right'
   return `f1-compare-${left}-${right}.png`
-}
-
-// 给测试用：确认绘制路径不依赖 SVG DOM。
-export function layoutPathPreview(layout, projector) {
-  return pointsToSvgPath(layout?.points ?? [], projector.project)
 }

@@ -52,7 +52,11 @@ function triggerDownload(blob, filename, runtime) {
   doc.body?.appendChild?.(anchor)
   anchor.click()
   anchor.remove?.()
-  urlApi.revokeObjectURL?.(href)
+  // 部分浏览器在 click 当下立刻回收 ObjectURL 会中断下载，短延迟后再释放。
+  const revoke = urlApi.revokeObjectURL?.bind(urlApi)
+  if (revoke) {
+    setTimeout(() => revoke(href), 1000)
+  }
   return true
 }
 

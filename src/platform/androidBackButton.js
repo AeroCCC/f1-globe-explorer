@@ -6,11 +6,17 @@ export function getAndroidBackButtonAction({
   searchOpen = false,
   compareOpen = false,
   grandstandGuideOpen = false,
+  posterPreviewOpen = false,
   drawerOpen = false,
   lastRootBackAt = null,
   now = Date.now(),
   exitWindowMs = ANDROID_BACK_EXIT_WINDOW_MS,
 } = {}) {
+  // 优先级 0：海报预览 z-index 40，必须先于对比弹窗关闭。
+  if (posterPreviewOpen) {
+    return { type: 'close-poster-preview', clearExitPrompt: true }
+  }
+
   // 优先级 1：看台指南 z-index 35，高于搜索、对比和抽屉。
   if (grandstandGuideOpen) {
     return { type: 'close-grandstand-guide', clearExitPrompt: true }
@@ -53,7 +59,8 @@ export function isAndroidRootOverlayOpen({
   searchOpen = false,
   compareOpen = false,
   grandstandGuideOpen = false,
+  posterPreviewOpen = false,
   drawerOpen = false,
 } = {}) {
-  return Boolean(searchOpen || compareOpen || grandstandGuideOpen || drawerOpen)
+  return Boolean(searchOpen || compareOpen || grandstandGuideOpen || posterPreviewOpen || drawerOpen)
 }

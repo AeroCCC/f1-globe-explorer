@@ -68,8 +68,8 @@ describe('ENU projection', () => {
   })
 })
 
-describe('shared scale and curvature classes', () => {
-  it('projects two layouts with one pixels-per-meter scale from the larger bbox side', () => {
+describe('Shanghai layout curvature stats', () => {
+  it('records straight ratio, corner density, and straight/heavy class bands', () => {
     const shanghai = buildCircuitLayout({
       circuitId: 'shanghai',
       geojson: shanghaiGeojson,

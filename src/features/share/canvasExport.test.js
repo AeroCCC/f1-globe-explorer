@@ -16,6 +16,7 @@ function createCanvas(blob) {
 describe('canvasExport', () => {
   it('downloads a PNG on web when file share is unavailable', async () => {
     const clicks = []
+    const revoked = []
     const blob = { type: 'image/png' }
     const result = await exportCanvasPng(createCanvas(blob), {
       filename: 'f1-compare-monaco-spa.png',
@@ -24,7 +25,9 @@ describe('canvasExport', () => {
       File,
       URL: {
         createObjectURL: () => 'blob:compare',
-        revokeObjectURL: () => {},
+        revokeObjectURL: (url) => {
+          revoked.push(url)
+        },
       },
       document: {
         createElement: () => ({
@@ -39,6 +42,9 @@ describe('canvasExport', () => {
 
     expect(result).toMatchObject({ ok: true, mode: 'download' })
     expect(clicks).toEqual(['f1-compare-monaco-spa.png'])
+    expect(revoked).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    expect(revoked).toEqual(['blob:compare'])
   })
 
   it('prefers navigator.share when the browser can share files', async () => {

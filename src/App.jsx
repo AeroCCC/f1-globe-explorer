@@ -52,9 +52,20 @@ function App() {
   const [globeRenderFailed, setGlobeRenderFailed] = useState(false)
   const [exitPromptVisible, setExitPromptVisible] = useState(false)
   const [grandstandGuideOpen, setGrandstandGuideOpen] = useState(false)
+  const [posterPreviewOpen, setPosterPreviewOpen] = useState(false)
+  const posterPreviewCloseFnRef = useRef(null)
+
+  const registerPosterPreviewClose = useCallback((closeFn) => {
+    posterPreviewCloseFnRef.current = closeFn
+  }, [])
 
   const closeGrandstandGuide = useCallback(() => {
     setGrandstandGuideOpen(false)
+  }, [])
+
+  const closePosterPreview = useCallback(() => {
+    posterPreviewCloseFnRef.current?.()
+    setPosterPreviewOpen(false)
   }, [])
 
   const closeDrawer = useCallback(() => {
@@ -105,7 +116,9 @@ function App() {
   const closeCompareRef = useRef(circuitCompare.closeCompare)
   const closeDrawerRef = useRef(closeDrawer)
   const closeGrandstandGuideRef = useRef(closeGrandstandGuide)
+  const closePosterPreviewRef = useRef(closePosterPreview)
   const grandstandGuideOpenRef = useRef(grandstandGuideOpen)
+  const posterPreviewOpenRef = useRef(posterPreviewOpen)
   const lastRootBackAtRef = useRef(null)
   const exitPromptTimerRef = useRef(null)
 
@@ -134,16 +147,20 @@ function App() {
     closeCompareRef.current = circuitCompare.closeCompare
     closeDrawerRef.current = closeDrawer
     closeGrandstandGuideRef.current = closeGrandstandGuide
+    closePosterPreviewRef.current = closePosterPreview
     grandstandGuideOpenRef.current = grandstandGuideOpen
+    posterPreviewOpenRef.current = posterPreviewOpen
   }, [
     circuitCompare.closeCompare,
     circuitCompare.open,
     circuitSearch.closeSearch,
     circuitSearch.open,
     grandstandGuideOpen,
+    posterPreviewOpen,
     selection.drawerOpen,
     closeDrawer,
     closeGrandstandGuide,
+    closePosterPreview,
   ])
 
   useEffect(() => {
@@ -160,7 +177,13 @@ function App() {
       const action = getCompareEscapeAction({
         searchOpen: searchOpenRef.current,
         compareOpen: compareOpenRef.current,
+        posterPreviewOpen: posterPreviewOpenRef.current,
       })
+      if (action === 'close-poster-preview') {
+        event.preventDefault()
+        closePosterPreviewRef.current()
+        return
+      }
       if (action === 'close-compare') {
         event.preventDefault()
         closeCompareRef.current()
@@ -181,6 +204,7 @@ function App() {
           compareOpen: circuitCompare.open,
           drawerOpen: selection.drawerOpen,
           grandstandGuideOpen,
+          posterPreviewOpen,
         }),
       })
     ) {
@@ -192,7 +216,7 @@ function App() {
     }, 0)
 
     return () => window.clearTimeout(timeoutId)
-  }, [circuitCompare.open, circuitSearch.open, clearExitPrompt, grandstandGuideOpen, selection.drawerOpen])
+  }, [circuitCompare.open, circuitSearch.open, clearExitPrompt, grandstandGuideOpen, posterPreviewOpen, selection.drawerOpen])
 
   useEffect(() => {
     return subscribeAppVisibility((visibilityState) => {
@@ -213,6 +237,7 @@ function App() {
         searchOpen: searchOpenRef.current,
         compareOpen: compareOpenRef.current,
         grandstandGuideOpen: grandstandGuideOpenRef.current,
+        posterPreviewOpen: posterPreviewOpenRef.current,
         drawerOpen: drawerOpenRef.current,
         lastRootBackAt: lastRootBackAtRef.current,
         now: Date.now(),
@@ -224,6 +249,11 @@ function App() {
 
       if (action.type === 'close-search') {
         closeSearchRef.current()
+        return
+      }
+
+      if (action.type === 'close-poster-preview') {
+        closePosterPreviewRef.current()
         return
       }
 
@@ -339,6 +369,8 @@ function App() {
         onClear={circuitCompare.clearCompare}
         onSlotChange={circuitCompare.setSlotCircuit}
         onLocate={handleLocateCompareCircuit}
+        onPreviewOpenChange={setPosterPreviewOpen}
+        onRegisterPreviewClose={registerPosterPreviewClose}
       />
 
       <CircuitSearchModal
@@ -375,6 +407,7 @@ function App() {
         compareOpen: circuitCompare.open,
         drawerOpen: selection.drawerOpen,
         grandstandGuideOpen,
+        posterPreviewOpen,
       }) ? (
         <div className="androidExitPrompt" role="status" aria-live="polite">
           {ANDROID_BACK_EXIT_PROMPT}

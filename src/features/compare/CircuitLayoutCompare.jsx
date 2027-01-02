@@ -82,6 +82,8 @@ export function CircuitLayoutCompare({
   layouts: injectedLayouts = null,
   defaultMode = 'side',
   defaultCurvature = false,
+  onPreviewOpenChange,
+  onRegisterPreviewClose,
 }) {
   const [mode, setMode] = useState(defaultMode)
   const [curvature, setCurvature] = useState(defaultCurvature)
@@ -129,6 +131,23 @@ export function CircuitLayoutCompare({
       if (preview.url) URL.revokeObjectURL(preview.url)
     }
   }, [preview.url])
+
+  useEffect(() => {
+    onPreviewOpenChange?.(preview.open)
+    return () => onPreviewOpenChange?.(false)
+  }, [onPreviewOpenChange, preview.open])
+
+  const closePreview = () => {
+    setPreview((current) => {
+      if (current.url) URL.revokeObjectURL(current.url)
+      return { open: false, url: null }
+    })
+  }
+
+  useEffect(() => {
+    onRegisterPreviewClose?.(closePreview)
+    return () => onRegisterPreviewClose?.(null)
+  })
 
   const resolvedState = injectedLayouts
     ? { status: 'ready', left: injectedLayouts.left ?? null, right: injectedLayouts.right ?? null }
@@ -279,10 +298,9 @@ export function CircuitLayoutCompare({
       <ComparePosterPreview
         open={preview.open}
         imageUrl={preview.url}
-        onClose={() => {
-          if (preview.url) URL.revokeObjectURL(preview.url)
-          setPreview({ open: false, url: null })
-        }}
+        leftCircuit={leftCircuit}
+        rightCircuit={rightCircuit}
+        onClose={closePreview}
       />
     </section>
   )
