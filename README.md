@@ -188,9 +188,11 @@ AI_INSIGHT_TYPE=track_engineering_v1
 
 ## 文档
 
-- [第二阶段开发说明](docs/F1_Globe_Explorer_Phase2_Development_Document.md)
+- [开发总纲（Roadmap）](docs/ROADMAP.md)
 - [演示录制指南](docs/DEMO_GUIDE.md)
+- [Android Capacitor 指南](docs/ANDROID_CAPACITOR_GUIDE.md)
+- [iOS Capacitor 指南](docs/IOS_CAPACITOR_GUIDE.md)
 
 ## 开发边界
 
-目前只开发 Web 桌面端产品体验，暂不开发移动端适配。
+当前产品覆盖 Web 端、iOS 与 Android Capacitor 适配。阶段规划与决策见 [docs/ROADMAP.md](docs/ROADMAP.md)；Android 打包与内测见 [docs/ANDROID_CAPACITOR_GUIDE.md](docs/ANDROID_CAPACITOR_GUIDE.md)；iOS 发版见 [docs/IOS_CAPACITOR_GUIDE.md](docs/IOS_CAPACITOR_GUIDE.md)。
