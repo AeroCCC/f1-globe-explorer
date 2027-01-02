@@ -712,6 +712,12 @@
   color: #9aa4b2;
 }
 
+.aiPendingNote {
+  margin: 0 0 14px;
+  color: #9aa4b2;
+  font-size: 13px;
+}
+
 .aiActions {
   margin-bottom: 14px;
 }

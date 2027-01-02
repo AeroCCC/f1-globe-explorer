@@ -9,12 +9,13 @@ const DEFAULT_CORS_ALLOWED_ORIGINS = [
 ]
 
 export class ApiError extends Error {
-  constructor(statusCode, code, message, details) {
+  constructor(statusCode, code, message, details, headers) {
     super(message)
     this.name = 'ApiError'
     this.statusCode = statusCode
     this.code = code
     this.details = details
+    this.headers = headers
   }
 }
 
@@ -27,6 +28,12 @@ export function sendError(res, error) {
   const code = error instanceof ApiError ? error.code : 'INTERNAL_SERVER_ERROR'
   const message = error instanceof ApiError ? error.message : '接口服务暂时不可用'
   const details = error instanceof ApiError ? error.details : undefined
+
+  if (error instanceof ApiError && error.headers) {
+    for (const [headerName, headerValue] of Object.entries(error.headers)) {
+      res.setHeader(headerName, headerValue)
+    }
+  }
 
   res.status(statusCode).json(createErrorBody(code, message, details))
 }

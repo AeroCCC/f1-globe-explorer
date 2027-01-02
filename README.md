@@ -96,8 +96,8 @@ npm run build      # 生产构建
 | GET | `/api/circuits/[circuitId]` | 赛道详情 |
 | GET | `/api/circuits/[circuitId]/history` | 历史冠军 |
 | GET | `/api/circuits/[circuitId]/calendar` | 赛历信息 |
-| GET | `/api/circuits/[circuitId]/ai-insight` | AI 解读（读取缓存） |
-| POST | `/api/circuits/[circuitId]/ai-insight` | AI 解读（生成） |
+| GET | `/api/circuits/[circuitId]/ai-insight` | AI 解读（公开只读缓存） |
+| POST | `/api/circuits/[circuitId]/ai-insight` | AI 解读（命中缓存直接返回；未命中默认仅允许携带 `X-AI-Insight-Token` 的管理请求） |
 
 ## 数据库
 
@@ -112,18 +112,21 @@ npm run db:verify
 
 `db:import:history` 从 Jolpica/Ergast 兼容接口导入当前 23 个分站的历史正赛冠军结果，写入 `races` 与 `race_results`。该命令可重复执行，已有记录按 `circuit_id + season + round` 幂等更新。马德里站使用 Jolpica 的 `madring` 记录，可导入 2026 西班牙大奖赛冠军。雪邦站使用 Jolpica 的 `sepang` 记录，不复用萨基尔巴林赛道的历史。
 
-线上剩余 13 站的 AI 解读缓存可用下面的脚本按需预热。脚本只顺序请求公开 API，不读取也不打印任何密钥：
+AI 解读缓存可用下面的脚本按需预热。`GET` 仍公开；未命中缓存的 `POST` 需要服务端已配置的 `AI_INSIGHT_ADMIN_TOKEN`。脚本从环境变量或 `--token` 读取令牌并放入 `X-AI-Insight-Token`，日志不得打印令牌。`--dry-run` 与 `--verify-only` 只发 GET，不需要令牌。
 
 ```powershell
 # 先 dry-run，只检查哪些站尚未命中缓存
 npm run ai:warmup -- --base-url https://f1-globe-zeta.vercel.app --dry-run
 
 # 仅对 cached: false 的站点顺序 POST，并再用 GET 核验缓存
+# 先在当前 shell 设置 AI_INSIGHT_ADMIN_TOKEN，不要把真实令牌写进命令历史以外的仓库文件
 npm run ai:warmup -- --base-url https://f1-globe-zeta.vercel.app
 
-# 只校验这 13 站是否都已命中缓存
+# 只校验缓存是否命中
 npm run ai:warmup -- --base-url https://f1-globe-zeta.vercel.app --verify-only
 ```
+
+默认不开放公网生成。只有显式设置 `AI_INSIGHT_PUBLIC_GENERATE=true` 时，才会启用基于 `ai_insight_rate_limits` 的固定窗口限流；限流表由迁移脚本创建，生产库迁移须经元熙同意后执行。
 
 `db:seed` 会写入当前静态 seed，并把不在这份 seed 里、仍标成当前赛季的旧赛道（例如已移出 2026 赛历的萨基尔与吉达）改为非当前赛季，避免列表继续把它们算进本季。`db:verify` 会校验当前赛季赛道数量和站次与静态 seed 一致，不一致时以非 0 状态退出。
 
@@ -138,7 +141,7 @@ Output Directory: dist
 Node Engine: 24.x
 ```
 
-在 Vercel 项目环境变量中配置 `DATABASE_URL`、`DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL`。绑定 Neon Marketplace 时会自动注入数据库连接变量。
+在 Vercel 项目环境变量中配置 `DATABASE_URL`、`DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL`，以及 `AI_INSIGHT_ADMIN_TOKEN`。绑定 Neon Marketplace 时会自动注入数据库连接变量。`AI_INSIGHT_ADMIN_TOKEN` 只放服务端，禁止写入 `VITE_*` 或前端构建产物。
 
 ## 可选：本地模型 Provider
 

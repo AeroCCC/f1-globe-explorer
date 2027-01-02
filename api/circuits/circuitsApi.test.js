@@ -128,6 +128,7 @@ describe('circuits serverless API handlers', () => {
         dataNotes: expect.stringContaining('静态预览'),
       },
     })
+    expect(aiInsight.body.meta.generationAvailable).toBe(false)
   })
 
   it('rejects unsupported methods with the same error envelope', async () => {
@@ -147,19 +148,52 @@ describe('circuits serverless API handlers', () => {
     })
   })
 
-  it('returns a clear error when AI generation is requested without DeepSeek config', async () => {
+  it('keeps GET /ai-insight public and does not require an admin token', async () => {
     const res = await callHandler(aiInsightHandler, {
-      method: 'POST',
+      method: 'GET',
       query: { circuitId: 'albert_park' },
     })
 
-    expect(res.statusCode).toBe(503)
+    expect(res.statusCode).toBe(200)
+    expect(res.body.ok).toBe(true)
+    expect(res.body.data.circuitId).toBe('albert_park')
+  })
+
+  it('rejects uncached POST generation without a token when public generation is closed', async () => {
+    const res = await callHandler(aiInsightHandler, {
+      method: 'POST',
+      query: { circuitId: 'albert_park' },
+      headers: {},
+    })
+
+    expect(res.statusCode).toBe(403)
     expect(res.body).toMatchObject({
       ok: false,
       error: {
-        code: 'DEEPSEEK_NOT_CONFIGURED',
-        message: 'DeepSeek API key 未配置',
+        code: 'AI_GENERATION_DISABLED',
       },
     })
+  })
+
+  it('rejects uncached POST generation with a wrong admin token', async () => {
+    const originalToken = process.env.AI_INSIGHT_ADMIN_TOKEN
+    process.env.AI_INSIGHT_ADMIN_TOKEN = 'configured-admin-token'
+
+    try {
+      const res = await callHandler(aiInsightHandler, {
+        method: 'POST',
+        query: { circuitId: 'albert_park' },
+        headers: { 'x-ai-insight-token': 'wrong-token' },
+      })
+
+      expect(res.statusCode).toBe(401)
+      expect(res.body.error.code).toBe('AI_ADMIN_TOKEN_INVALID')
+    } finally {
+      if (originalToken == null) {
+        delete process.env.AI_INSIGHT_ADMIN_TOKEN
+      } else {
+        process.env.AI_INSIGHT_ADMIN_TOKEN = originalToken
+      }
+    }
   })
 })

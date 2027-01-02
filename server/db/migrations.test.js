@@ -9,6 +9,7 @@ const aiInsightEngineeringTypeMigrationUrl = new URL(
   './migrations/005_ai_insight_engineering_type.sql',
   import.meta.url,
 )
+const aiInsightRateLimitMigrationUrl = new URL('./migrations/006_ai_insight_rate_limits.sql', import.meta.url)
 
 describe('database migrations', () => {
   it('creates the required Postgres tables idempotently', () => {
@@ -70,5 +71,16 @@ describe('database migrations', () => {
     expect(aiInsightTypeSql).not.toMatch(/\bDROP\s+TABLE\b/i)
     expect(aiInsightTypeSql).not.toMatch(/\bTRUNCATE\b/i)
     expect(aiInsightTypeSql).not.toMatch(/\bDELETE\s+FROM\b/i)
+  })
+
+  it('creates the AI insight rate-limit table idempotently', () => {
+    expect(existsSync(aiInsightRateLimitMigrationUrl)).toBe(true)
+
+    const rateLimitSql = readFileSync(aiInsightRateLimitMigrationUrl, 'utf8')
+    expect(rateLimitSql).toMatch(/CREATE TABLE IF NOT EXISTS ai_insight_rate_limits/i)
+    expect(rateLimitSql).toMatch(/PRIMARY KEY \(scope, key_hash, window_start\)/i)
+    expect(rateLimitSql).not.toMatch(/\bDROP\s+TABLE\b/i)
+    expect(rateLimitSql).not.toMatch(/\bTRUNCATE\b/i)
+    expect(rateLimitSql).not.toMatch(/\bDELETE\s+FROM\b/i)
   })
 })

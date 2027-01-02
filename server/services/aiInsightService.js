@@ -2,6 +2,8 @@ import { createConfiguredAiProviderClient, resolveAiProviderConfig } from '../cl
 import { query } from '../db/client.js'
 import { ApiError } from '../http/apiResponse.js'
 import { createAiInsightRepository } from '../repositories/aiInsightRepository.js'
+import { createAiInsightRateLimitRepository } from '../repositories/aiInsightRateLimitRepository.js'
+import { authorizeUncachedGeneration, isPublicGenerationEnabled } from './aiInsightAccess.js'
 import { getCircuitCalendar, getCircuitDetail, getCircuitHistory } from './circuitService.js'
 
 const insightFields = [
@@ -40,6 +42,7 @@ export function resetAiGenerationControl() {
 
 export function createAiInsightService({
   repository = createDefaultAiInsightRepository(),
+  rateLimitRepository = createDefaultRateLimitRepository(),
   aiProviderClient,
   deepseekClient,
   insightType,
@@ -77,7 +80,7 @@ export function createAiInsightService({
       })
     },
 
-    async generateInsight(circuitId) {
+    async generateInsight(circuitId, access = {}) {
       const resolvedInsightType = resolveInsightType(insightType)
       const cached = await repository.getInsight(circuitId, resolvedInsightType)
 
@@ -89,6 +92,13 @@ export function createAiInsightService({
           source: 'ai_insights',
         })
       }
+
+      // 缓存未命中后才做鉴权/限流，避免已缓存站点的旧客户端被误伤。
+      await authorizeUncachedGeneration({
+        requestToken: access.adminToken,
+        clientIp: access.clientIp,
+        rateLimitRepository,
+      })
 
       // 第 1 层：同一 circuitId 的并发 POST 合并为同一个 Promise，避免重复推理。
       const resolvedTimeoutMs = resolveTimeoutMs(timeoutMs)
@@ -350,6 +360,18 @@ function createDefaultAiInsightRepository() {
   return createAiInsightRepository(query)
 }
 
+function createDefaultRateLimitRepository() {
+  if (process.env.NODE_ENV === 'test') {
+    return {
+      consume: async () => {
+        throw new Error('rate limit repository is not configured in tests')
+      },
+    }
+  }
+
+  return createAiInsightRateLimitRepository(query)
+}
+
 function createDefaultAiProviderClient() {
   if (process.env.NODE_ENV === 'test') {
     return null
@@ -451,21 +473,22 @@ function createInsightResult(circuitId, insight, { cached, modelName, generatedA
     },
     meta: {
       source,
+      generationAvailable: cached ? false : isPublicGenerationEnabled(),
     },
   }
 }
 
 function createFallbackAiInsight(circuit) {
-  // GET 未命中缓存时只返回静态预览；完整工程解读由 POST 按需生成并写入缓存。
+  // GET 未命中缓存时只返回静态预览；公网默认不引导用户触发生成。
   return {
     summary: `${circuit.displayName}是一条${circuit.trackTypeLabel}，当前展示基于静态赛道资料的基础预览。`,
     trackFeature: circuit.overview,
-    carSetup: '点击「生成 AI 解读」后，将由服务端结合赛道结构、历史结果和赛历信息生成完整调校分析并缓存。',
-    tyreAndBrakeLoad: '当前为基础预览。完整的轮胎与刹车负荷分析会在生成 AI 解读后给出并写入缓存。',
-    overtakingAndRacePace: '当前为基础预览。完整的超车难度与比赛节奏分析会在生成 AI 解读后给出并写入缓存。',
-    driverRequirement: '当前为基础预览。完整的车手要求分析会在生成 AI 解读后给出并写入缓存。',
-    strategyRisk: '当前为基础预览。完整的策略风险分析会在生成 AI 解读后给出并写入缓存。',
+    carSetup: '工程解读准备中。完整调校分析将在缓存就绪后展示。',
+    tyreAndBrakeLoad: '当前为基础预览。完整的轮胎与刹车负荷分析会在工程解读就绪后给出。',
+    overtakingAndRacePace: '当前为基础预览。完整的超车难度与比赛节奏分析会在工程解读就绪后给出。',
+    driverRequirement: '当前为基础预览。完整的车手要求分析会在工程解读就绪后给出。',
+    strategyRisk: '当前为基础预览。完整的策略风险分析会在工程解读就绪后给出。',
     dataConfidence: '低',
-    dataNotes: '当前为静态预览，主要来自赛道基础字段和本地种子数据。点击「生成 AI 解读」后由服务端按需生成并缓存完整工程解读。',
+    dataNotes: '当前为静态预览，主要来自赛道基础字段和本地种子数据。工程解读准备中，稍后回来查看。',
   }
 }

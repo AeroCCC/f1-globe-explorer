@@ -12,6 +12,21 @@ describe('AI generation error message mapping', () => {
     )
   })
 
+  it('maps generation lock, auth, and rate-limit errors to friendly copy', () => {
+    expect(resolveAiGenerationErrorMessage({ code: 'AI_GENERATION_DISABLED', message: 'denied' })).toBe(
+      '工程解读准备中，稍后回来查看',
+    )
+    expect(resolveAiGenerationErrorMessage({ code: 'AI_ADMIN_TOKEN_INVALID', message: 'invalid' })).toBe(
+      '工程解读准备中，稍后回来查看',
+    )
+    expect(resolveAiGenerationErrorMessage({ code: 'AI_RATE_LIMITED', message: 'limited' })).toBe(
+      '当前生成请求较多，请稍后再试',
+    )
+    expect(resolveAiGenerationErrorMessage({ code: 'AI_RATE_LIMIT_UNAVAILABLE', message: 'down' })).toBe(
+      '生成服务暂不可用',
+    )
+  })
+
   it('falls back to timeout wording or the original message when no known code is present', () => {
     expect(resolveAiGenerationErrorMessage(new Error('请求超时，请检查网络连接'))).toBe(
       '生成等待超时。后台可能仍在继续生成并写入缓存，稍后重新打开即可查看。',

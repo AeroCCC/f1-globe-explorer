@@ -78,7 +78,14 @@ export function useCircuitTabResources({
           return
         }
 
-        setResourcesByCircuit((current) => mergeCircuitResource(current, selectedCircuitId, resourceKey, result.data))
+        const resource =
+          resourceKey === 'aiInsight'
+            ? {
+                ...result.data,
+                generationAvailable: result.meta?.generationAvailable === true,
+              }
+            : result.data
+        setResourcesByCircuit((current) => mergeCircuitResource(current, selectedCircuitId, resourceKey, resource))
         onTabLoadMeta?.(result.meta)
       })
       .catch((error) => {

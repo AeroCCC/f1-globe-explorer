@@ -87,9 +87,10 @@ export function CircuitDrawer({
       setGeneratedAiInsight(result)
       setAiGenerationState({ circuitId: circuit.circuitId, status: 'ready', message: '' })
     } catch (error) {
+      const locked = error?.code === 'AI_GENERATION_DISABLED' || error?.code === 'AI_ADMIN_TOKEN_INVALID'
       setAiGenerationState({
         circuitId: circuit.circuitId,
-        status: 'error',
+        status: locked ? 'locked' : 'error',
         message: resolveAiGenerationErrorMessage(error),
       })
     } finally {
@@ -248,10 +249,11 @@ function DrawerTabContent({
   }
 
   if (activeTab === 'ai') {
+    const aiModel = createAiModel(model, circuit.circuitId, generatedAiInsight, aiGenerationState, generateAction)
     return (
       <CircuitAiTab
-        model={createAiModel(model, circuit.circuitId, generatedAiInsight, aiGenerationState, generateAction)}
-        onGenerate={onGenerateAiInsight}
+        model={aiModel}
+        onGenerate={aiModel.generationAvailable ? onGenerateAiInsight : undefined}
       />
     )
   }
@@ -266,6 +268,8 @@ function createAiModel(baseModel, circuitId, generatedAiInsight, generationState
       modelName: generatedAiInsight.modelName,
       generatedAt: generatedAiInsight.generatedAt,
       insight: generatedAiInsight.insight,
+      cached: true,
+      generationAvailable: false,
       generateDisabled: generateAction?.disabled,
       generateLabel: generateAction?.label,
     }
@@ -279,6 +283,14 @@ function createAiModel(baseModel, circuitId, generatedAiInsight, generationState
     }
   }
 
+  if (generationState.circuitId === circuitId && generationState.status === 'locked') {
+    return {
+      ...baseModel,
+      pendingMessage: generationState.message || '工程解读准备中，稍后回来查看',
+      generationAvailable: false,
+    }
+  }
+
   if (generationState.circuitId === circuitId && generationState.status === 'error') {
     return {
       status: 'error',
@@ -287,9 +299,13 @@ function createAiModel(baseModel, circuitId, generatedAiInsight, generationState
     }
   }
 
+  const generationAvailable = baseModel.generationAvailable === true && baseModel.cached !== true
+
   return {
     ...baseModel,
     generateDisabled: generateAction?.disabled,
     generateLabel: generateAction?.label,
+    pendingMessage: generationAvailable ? '' : baseModel.cached === true ? '' : '工程解读准备中，稍后回来查看',
+    generationAvailable,
   }
 }

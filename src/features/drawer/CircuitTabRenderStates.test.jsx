@@ -72,6 +72,33 @@ describe('drawer tab render states', () => {
     expect(html).toContain('轮胎与刹车')
   })
 
+  it('hides the generate button when the parent does not pass onGenerate', () => {
+    const html = renderToStaticMarkup(
+      <CircuitAiTab
+        model={{
+          status: 'ready',
+          modelName: 'deepseek-v4-flash',
+          generatedAt: '2026-06-03T00:00:00.000Z',
+          pendingMessage: '工程解读准备中，稍后回来查看',
+          insight: {
+            summary: '总结',
+            trackFeature: '特点',
+            carSetup: '调校',
+            tyreAndBrakeLoad: '轮胎刹车',
+            overtakingAndRacePace: '超车节奏',
+            driverRequirement: '车手',
+            strategyRisk: '策略',
+            dataConfidence: '中',
+            dataNotes: '说明',
+          },
+        }}
+      />,
+    )
+
+    expect(html).toContain('工程解读准备中')
+    expect(html).not.toContain('生成 AI 分析')
+  })
+
   it('disables the generate button and explains when another circuit is still generating', () => {
     const html = renderToStaticMarkup(
       <CircuitAiTab

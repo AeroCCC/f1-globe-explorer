@@ -28,6 +28,7 @@ export function parseWarmupArgs(argv = process.argv.slice(2), env = process.env)
     verifyOnly: false,
     baseUrl: String(env.AI_WARMUP_BASE_URL ?? env.VITE_API_BASE_URL ?? '').trim(),
     delayMs: DEFAULT_DELAY_MS,
+    adminToken: String(env.AI_INSIGHT_ADMIN_TOKEN ?? '').trim(),
   }
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -48,6 +49,12 @@ export function parseWarmupArgs(argv = process.argv.slice(2), env = process.env)
     }
     if (arg === '--delay-ms') {
       options.delayMs = Number(readFlagValue(argv, index, '--delay-ms'))
+      index += 1
+      continue
+    }
+    if (arg === '--token') {
+      // CLI 令牌只进入请求头，禁止写入日志。
+      options.adminToken = readFlagValue(argv, index, '--token')
       index += 1
       continue
     }
@@ -78,9 +85,11 @@ export async function warmupAiInsightCache({
   fetchImpl = fetch,
   sleep = delay,
   delayMs = DEFAULT_DELAY_MS,
+  adminToken = '',
   log = console.log,
 } = {}) {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl)
+  const resolvedAdminToken = String(adminToken ?? '').trim()
   const summary = {
     dryRun,
     verifyOnly,
@@ -106,8 +115,11 @@ export async function warmupAiInsightCache({
           summary.failed.push({ circuitId, message: 'cache miss' })
         }
       } else {
-        // 仅对未命中缓存的站点顺序 POST，生成接口本身已有单飞与并发上限。
-        await requestInsight(fetchImpl, normalizedBaseUrl, circuitId, 'POST')
+        if (!resolvedAdminToken) {
+          throw new Error('缺少 AI_INSIGHT_ADMIN_TOKEN，无法预热未缓存站点')
+        }
+        // 仅对未命中缓存的站点顺序 POST，并附带管理令牌；日志不得打印令牌。
+        await requestInsight(fetchImpl, normalizedBaseUrl, circuitId, 'POST', resolvedAdminToken)
         const verified = await requestInsight(fetchImpl, normalizedBaseUrl, circuitId, 'GET')
         if (verified.cached !== true) {
           throw new Error('POST 完成后 GET 仍未命中缓存')
@@ -129,14 +141,19 @@ export async function warmupAiInsightCache({
   return summary
 }
 
-async function requestInsight(fetchImpl, baseUrl, circuitId, method) {
+async function requestInsight(fetchImpl, baseUrl, circuitId, method, adminToken = '') {
   const timeoutMs = method === 'POST' ? POST_TIMEOUT_MS : GET_TIMEOUT_MS
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const headers = {}
+  if (method === 'POST' && adminToken) {
+    headers['X-AI-Insight-Token'] = adminToken
+  }
 
   try {
     const response = await fetchImpl(`${baseUrl}/api/circuits/${encodeURIComponent(circuitId)}/ai-insight`, {
       method,
+      headers,
       signal: controller.signal,
     })
     let body
