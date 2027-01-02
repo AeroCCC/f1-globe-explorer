@@ -8,7 +8,6 @@ import {
 } from '../circuit-layouts/circuitLayoutMath.js'
 import { loadCircuitLayout } from '../circuit-layouts/loadCircuitLayout.js'
 import { exportCanvasPng, blobToObjectUrl } from '../share/canvasExport.js'
-import { ComparePosterPreview } from './ComparePosterPreview.jsx'
 import { comparePosterFilename, drawComparePoster } from './comparePoster.js'
 import {
   buildLayoutCompareMetrics,
@@ -82,14 +81,12 @@ export function CircuitLayoutCompare({
   layouts: injectedLayouts = null,
   defaultMode = 'side',
   defaultCurvature = false,
-  onPreviewOpenChange,
-  onRegisterPreviewClose,
+  onOpenPosterPreview,
 }) {
   const [mode, setMode] = useState(defaultMode)
   const [curvature, setCurvature] = useState(defaultCurvature)
   const [loadState, setLoadState] = useState({ status: 'idle', left: null, right: null })
   const [exportMessage, setExportMessage] = useState('')
-  const [preview, setPreview] = useState({ open: false, url: null })
 
   const leftId = leftCircuit?.circuitId ?? null
   const rightId = rightCircuit?.circuitId ?? null
@@ -126,29 +123,6 @@ export function CircuitLayoutCompare({
     }
   }, [injectedLayouts, leftId, rightId])
 
-  useEffect(() => {
-    return () => {
-      if (preview.url) URL.revokeObjectURL(preview.url)
-    }
-  }, [preview.url])
-
-  useEffect(() => {
-    onPreviewOpenChange?.(preview.open)
-    return () => onPreviewOpenChange?.(false)
-  }, [onPreviewOpenChange, preview.open])
-
-  const closePreview = () => {
-    setPreview((current) => {
-      if (current.url) URL.revokeObjectURL(current.url)
-      return { open: false, url: null }
-    })
-  }
-
-  useEffect(() => {
-    onRegisterPreviewClose?.(closePreview)
-    return () => onRegisterPreviewClose?.(null)
-  })
-
   const resolvedState = injectedLayouts
     ? { status: 'ready', left: injectedLayouts.left ?? null, right: injectedLayouts.right ?? null }
     : loadState
@@ -178,7 +152,11 @@ export function CircuitLayoutCompare({
         filename: comparePosterFilename(leftCircuit, rightCircuit),
         onAndroidPreview: (blob) => {
           const url = blobToObjectUrl(blob)
-          setPreview({ open: true, url })
+          onOpenPosterPreview?.({
+            imageUrl: url,
+            leftCircuit,
+            rightCircuit,
+          })
         },
       })
       if (!result.ok) setExportMessage(result.message)
@@ -294,14 +272,6 @@ export function CircuitLayoutCompare({
 
       {exportMessage ? <p className="circuitCompareNote">{exportMessage}</p> : null}
       <p className="circuitLayoutDisclaimer">{DISCLAIMER}</p>
-
-      <ComparePosterPreview
-        open={preview.open}
-        imageUrl={preview.url}
-        leftCircuit={leftCircuit}
-        rightCircuit={rightCircuit}
-        onClose={closePreview}
-      />
     </section>
   )
 }

@@ -27,6 +27,7 @@ import { useSelectedCircuit } from './features/app-state/useSelectedCircuit'
 import { useViewportMode } from './features/app-state/useViewportMode'
 import { getCompareEscapeAction, shouldCollapseDrawerOnCompareOpen } from './features/compare/circuitCompare'
 import { CircuitCompareModal } from './features/compare/CircuitCompareModal'
+import { ComparePosterPreview } from './features/compare/ComparePosterPreview.jsx'
 import { useCircuitCompare } from './features/compare/useCircuitCompare'
 import { CircuitDrawer } from './features/drawer/CircuitDrawer'
 import { CircuitListFallback } from './features/fallback/CircuitListFallback'
@@ -52,20 +53,31 @@ function App() {
   const [globeRenderFailed, setGlobeRenderFailed] = useState(false)
   const [exitPromptVisible, setExitPromptVisible] = useState(false)
   const [grandstandGuideOpen, setGrandstandGuideOpen] = useState(false)
-  const [posterPreviewOpen, setPosterPreviewOpen] = useState(false)
-  const posterPreviewCloseFnRef = useRef(null)
-
-  const registerPosterPreviewClose = useCallback((closeFn) => {
-    posterPreviewCloseFnRef.current = closeFn
-  }, [])
+  const [posterPreview, setPosterPreview] = useState(null)
+  const posterPreviewOpen = Boolean(posterPreview?.imageUrl)
+  const posterPreviewOpenRef = useRef(posterPreviewOpen)
 
   const closeGrandstandGuide = useCallback(() => {
     setGrandstandGuideOpen(false)
   }, [])
 
+  const openPosterPreview = useCallback((preview) => {
+    // 同步写入 ref，避免预览刚出现时 ESC / 返回键仍读到旧的 false。
+    posterPreviewOpenRef.current = Boolean(preview?.imageUrl)
+    setPosterPreview((current) => {
+      if (current?.imageUrl && current.imageUrl !== preview?.imageUrl) {
+        URL.revokeObjectURL(current.imageUrl)
+      }
+      return preview?.imageUrl ? preview : null
+    })
+  }, [])
+
   const closePosterPreview = useCallback(() => {
-    posterPreviewCloseFnRef.current?.()
-    setPosterPreviewOpen(false)
+    posterPreviewOpenRef.current = false
+    setPosterPreview((current) => {
+      if (current?.imageUrl) URL.revokeObjectURL(current.imageUrl)
+      return null
+    })
   }, [])
 
   const closeDrawer = useCallback(() => {
@@ -97,15 +109,21 @@ function App() {
     if (shouldCollapseDrawerOnCompareOpen(isMobile)) {
       closeDrawer()
     }
+    closePosterPreview()
     circuitCompare.openCompare()
   }
+
+  const closeCompareOverlay = useCallback(() => {
+    closePosterPreview()
+    circuitCompare.closeCompare()
+  }, [circuitCompare, closePosterPreview])
 
   const handleLocateCompareCircuit = (circuitId) => {
     if (!circuitId) return
     handleSelectCircuit(circuitId)
     if (isMobile) {
       closeDrawer()
-      circuitCompare.closeCompare()
+      closeCompareOverlay()
     }
   }
 
@@ -113,12 +131,11 @@ function App() {
   const compareOpenRef = useRef(circuitCompare.open)
   const drawerOpenRef = useRef(selection.drawerOpen)
   const closeSearchRef = useRef(circuitSearch.closeSearch)
-  const closeCompareRef = useRef(circuitCompare.closeCompare)
+  const closeCompareRef = useRef(closeCompareOverlay)
   const closeDrawerRef = useRef(closeDrawer)
   const closeGrandstandGuideRef = useRef(closeGrandstandGuide)
   const closePosterPreviewRef = useRef(closePosterPreview)
   const grandstandGuideOpenRef = useRef(grandstandGuideOpen)
-  const posterPreviewOpenRef = useRef(posterPreviewOpen)
   const lastRootBackAtRef = useRef(null)
   const exitPromptTimerRef = useRef(null)
 
@@ -144,14 +161,14 @@ function App() {
     compareOpenRef.current = circuitCompare.open
     drawerOpenRef.current = selection.drawerOpen
     closeSearchRef.current = circuitSearch.closeSearch
-    closeCompareRef.current = circuitCompare.closeCompare
+    closeCompareRef.current = closeCompareOverlay
     closeDrawerRef.current = closeDrawer
     closeGrandstandGuideRef.current = closeGrandstandGuide
     closePosterPreviewRef.current = closePosterPreview
     grandstandGuideOpenRef.current = grandstandGuideOpen
     posterPreviewOpenRef.current = posterPreviewOpen
   }, [
-    circuitCompare.closeCompare,
+    closeCompareOverlay,
     circuitCompare.open,
     circuitSearch.closeSearch,
     circuitSearch.open,
@@ -292,7 +309,7 @@ function App() {
     if (!shouldHandleBrandLinkInApp()) return
     event.preventDefault()
     circuitSearch.closeSearch()
-    circuitCompare.closeCompare()
+    closeCompareOverlay()
     closeDrawer()
     globeSelection.resetToInitialView()
     clearExitPrompt()
@@ -364,13 +381,24 @@ function App() {
         leftCalendar={circuitCompare.leftCalendar}
         rightCalendar={circuitCompare.rightCalendar}
         isMobile={isMobile}
-        onClose={circuitCompare.closeCompare}
+        onClose={closeCompareOverlay}
         onSwap={circuitCompare.swapCompareCircuits}
-        onClear={circuitCompare.clearCompare}
+        onClear={() => {
+          closePosterPreview()
+          circuitCompare.clearCompare()
+        }}
         onSlotChange={circuitCompare.setSlotCircuit}
         onLocate={handleLocateCompareCircuit}
-        onPreviewOpenChange={setPosterPreviewOpen}
-        onRegisterPreviewClose={registerPosterPreviewClose}
+        onOpenPosterPreview={openPosterPreview}
+      />
+
+      <ComparePosterPreview
+        open={posterPreviewOpen}
+        imageUrl={posterPreview?.imageUrl}
+        hint={posterPreview?.hint}
+        leftCircuit={posterPreview?.leftCircuit}
+        rightCircuit={posterPreview?.rightCircuit}
+        onClose={closePosterPreview}
       />
 
       <CircuitSearchModal

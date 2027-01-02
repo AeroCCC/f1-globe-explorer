@@ -41,8 +41,7 @@ export function CircuitCompareModal({
   onClear,
   onSlotChange,
   onLocate,
-  onPreviewOpenChange,
-  onRegisterPreviewClose,
+  onOpenPosterPreview,
 }) {
   const backdropPointerDownRef = useRef(false)
 
@@ -145,8 +144,7 @@ export function CircuitCompareModal({
           <CircuitLayoutCompare
             leftCircuit={leftCircuit}
             rightCircuit={rightCircuit}
-            onPreviewOpenChange={onPreviewOpenChange}
-            onRegisterPreviewClose={onRegisterPreviewClose}
+            onOpenPosterPreview={onOpenPosterPreview}
           />
 
           <section className="circuitCompareSection" aria-label="核心规格">
