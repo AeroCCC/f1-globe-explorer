@@ -7,6 +7,7 @@ import {
   filterGrandstandsByBudget,
   getGrandstandVisualState,
   selectBudgetAndFocus,
+  canOpenGrandstand3d,
   selectGrandstandFromMap,
 } from './grandstandsFilter.js'
 import { GrandstandMap } from './GrandstandMap.jsx'
@@ -45,7 +46,15 @@ export function GrandstandGuideEntry({ circuitId, circuitName, hint, onOpen }) {
   )
 }
 
-export function GrandstandGuide({ circuitId, open, onClose }) {
+export function GrandstandGuide({
+  circuitId,
+  open,
+  onClose,
+  onOpenGrandstand3d,
+  webgl3dAvailable = false,
+  grandstand3dDisabled = false,
+  suspendEscape = false,
+}) {
   const [payload, setPayload] = useState(null)
   const [loadError, setLoadError] = useState(false)
   const [view, setView] = useState(createGrandstandViewState)
@@ -76,7 +85,7 @@ export function GrandstandGuide({ circuitId, open, onClose }) {
   }, [circuitId, open])
 
   useEffect(() => {
-    if (!open) return undefined
+    if (!open || suspendEscape) return undefined
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -85,7 +94,7 @@ export function GrandstandGuide({ circuitId, open, onClose }) {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
+  }, [open, onClose, suspendEscape])
 
   const stands = useMemo(() => payload?.pack?.grandstands ?? [], [payload])
   const selected = stands.find((stand) => stand.id === view.selectedId) ?? null
@@ -216,6 +225,26 @@ export function GrandstandGuide({ circuitId, open, onClose }) {
                         <li key={tip}>{tip}</li>
                       ))}
                     </ul>
+                    {canOpenGrandstand3d(selected, {
+                      webglAvailable: webgl3dAvailable,
+                      sessionDisabled: grandstand3dDisabled,
+                    }) ? (
+                      <button
+                        className="grandstand3dEntry"
+                        type="button"
+                        onClick={() =>
+                          onOpenGrandstand3d?.({
+                            standId: selected.id,
+                            section: selected.view3d.defaultView.section,
+                            row: selected.view3d.defaultView.row,
+                          })
+                        }
+                      >
+                        3D 第一人称视野
+                      </button>
+                    ) : selected.view3d ? (
+                      <p className="grandstand3dHint">当前设备无法启用 3D 视野，可继续使用 2D 看台图。</p>
+                    ) : null}
                   </article>
                 ) : (
                   <p className="grandstandGuideStatus">

@@ -33,6 +33,10 @@ export function CircuitDrawer({
   grandstandGuideOpen = false,
   onOpenGrandstandGuide,
   onCloseGrandstandGuide,
+  onOpenGrandstand3d,
+  webgl3dAvailable = false,
+  grandstand3dDisabled = false,
+  grandstand3dOpen = false,
 }) {
   const [generatedAiInsight, setGeneratedAiInsight] = useState(null)
   const [aiGenerationState, setAiGenerationState] = useState({ status: 'idle', message: '' })
@@ -230,6 +234,10 @@ export function CircuitDrawer({
         circuitId={circuit.circuitId}
         open={open && grandstandGuideOpen}
         onClose={onCloseGrandstandGuide}
+        onOpenGrandstand3d={onOpenGrandstand3d}
+        webgl3dAvailable={webgl3dAvailable}
+        grandstand3dDisabled={grandstand3dDisabled}
+        suspendEscape={grandstand3dOpen}
       />
     </>
   )

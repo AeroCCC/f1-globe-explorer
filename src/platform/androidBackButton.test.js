@@ -8,6 +8,17 @@ import {
 } from './androidBackButton'
 
 describe('getAndroidBackButtonAction', () => {
+  it('closes 3D grandstand before the 2D guide, poster preview, search, compare, and drawer', () => {
+    expect(
+      getAndroidBackButtonAction({
+        grandstand3dOpen: true,
+        grandstandGuideOpen: true,
+        posterPreviewOpen: true,
+        drawerOpen: true,
+      }).type,
+    ).toBe('close-grandstand-3d')
+  })
+
   it('closes only the topmost overlay: poster preview, then grandstand guide, then search, then compare, then drawer', () => {
     expect(
       getAndroidBackButtonAction({
@@ -84,6 +95,33 @@ describe('getAndroidBackButtonAction', () => {
     expect(isAndroidRootOverlayOpen({ drawerOpen: true })).toBe(true)
     expect(isAndroidRootOverlayOpen({ grandstandGuideOpen: true })).toBe(true)
     expect(isAndroidRootOverlayOpen({ posterPreviewOpen: true })).toBe(true)
+    expect(isAndroidRootOverlayOpen({ grandstand3dOpen: true })).toBe(true)
     expect(isAndroidRootOverlayOpen({})).toBe(false)
+  })
+
+  it('keeps layered back-button decisions stable across 20 open/close cycles', () => {
+    for (let i = 0; i < 20; i += 1) {
+      expect(
+        getAndroidBackButtonAction({
+          grandstand3dOpen: true,
+          grandstandGuideOpen: true,
+          drawerOpen: true,
+        }).type,
+      ).toBe('close-grandstand-3d')
+      expect(
+        getAndroidBackButtonAction({
+          grandstand3dOpen: false,
+          grandstandGuideOpen: true,
+          drawerOpen: true,
+        }).type,
+      ).toBe('close-grandstand-guide')
+      expect(
+        getAndroidBackButtonAction({
+          grandstand3dOpen: false,
+          grandstandGuideOpen: false,
+          drawerOpen: true,
+        }).type,
+      ).toBe('close-drawer')
+    }
   })
 })
