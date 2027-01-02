@@ -41,14 +41,18 @@ export function parseWarmupArgs(argv = process.argv.slice(2), env = process.env)
       continue
     }
     if (arg === '--base-url') {
-      options.baseUrl = String(argv[index + 1] ?? '').trim()
+      // 缺值或把下一个 flag 当成 URL，都会让脚本误跑真实 POST。
+      options.baseUrl = readFlagValue(argv, index, '--base-url')
       index += 1
       continue
     }
     if (arg === '--delay-ms') {
-      options.delayMs = Number(argv[index + 1])
+      options.delayMs = Number(readFlagValue(argv, index, '--delay-ms'))
       index += 1
+      continue
     }
+
+    throw new Error(`未知参数：${arg}`)
   }
 
   if (!Number.isFinite(options.delayMs) || options.delayMs < 0) {
@@ -56,6 +60,14 @@ export function parseWarmupArgs(argv = process.argv.slice(2), env = process.env)
   }
 
   return options
+}
+
+function readFlagValue(argv, index, flag) {
+  const value = String(argv[index + 1] ?? '').trim()
+  if (!value || value.startsWith('--')) {
+    throw new Error(`${flag} 缺少有效参数值`)
+  }
+  return value
 }
 
 export async function warmupAiInsightCache({
@@ -127,7 +139,12 @@ async function requestInsight(fetchImpl, baseUrl, circuitId, method) {
       method,
       signal: controller.signal,
     })
-    const body = await response.json()
+    let body
+    try {
+      body = await response.json()
+    } catch (error) {
+      throw new Error(error.message || `HTTP ${response.status} 返回了非 JSON 响应`, { cause: error })
+    }
     if (!response.ok || body?.ok === false) {
       throw new Error(body?.error?.message ?? `HTTP ${response.status}`)
     }
@@ -152,10 +169,15 @@ function delay(ms) {
 }
 
 async function main() {
-  const options = parseWarmupArgs()
-  const summary = await warmupAiInsightCache(options)
-  console.log(JSON.stringify(summary, null, 2))
-  if (summary.failed.length > 0) {
+  try {
+    const options = parseWarmupArgs()
+    const summary = await warmupAiInsightCache(options)
+    console.log(JSON.stringify(summary, null, 2))
+    if (summary.failed.length > 0) {
+      process.exitCode = 1
+    }
+  } catch (error) {
+    console.error(error.message)
     process.exitCode = 1
   }
 }

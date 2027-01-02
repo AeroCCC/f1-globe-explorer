@@ -1,11 +1,13 @@
 // 当前生效赛季的单一真实来源：年份、展示标签，以及按赛季组织的赛历。
-// 后续切到 2027 时，只需新增 SEASON_CALENDARS[2027] 并改 CURRENT_SEASON。
+// 仅调整现有赛道轮次或让某站退出时，修改 SEASON_CALENDARS 与 CURRENT_SEASON 即可。
+// 若新增或回归赛道（如 2027 巴林、沙特），还需同步补齐 baseCircuitSeed 基础资料与 Jolpica 赛道映射。
 export const CURRENT_SEASON = 2026
 
 export const SEASON_CALENDARS = {
   2026: {
     year: 2026,
     label: '2026 赛季',
+    raceStatus: '已完赛',
     rounds: {
       albert_park: 1,
       shanghai: 2,
@@ -151,13 +153,8 @@ export const SEASON_CALENDARS = {
   },
 }
 
-export function getSeasonCalendar(season = CURRENT_SEASON) {
-  const calendar = SEASON_CALENDARS[season]
-  if (!calendar) {
-    throw new Error(`Missing season calendar for ${season}`)
-  }
-  return calendar
+export const CURRENT_SEASON_CALENDAR = SEASON_CALENDARS[CURRENT_SEASON]
+if (!CURRENT_SEASON_CALENDAR) {
+  throw new Error(`Missing season calendar for ${CURRENT_SEASON}`)
 }
-
-export const CURRENT_SEASON_CALENDAR = getSeasonCalendar(CURRENT_SEASON)
 export const CURRENT_SEASON_LABEL = CURRENT_SEASON_CALENDAR.label

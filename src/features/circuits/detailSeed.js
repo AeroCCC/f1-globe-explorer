@@ -56,7 +56,8 @@ for (const circuit of circuitSeed) {
       dateRange: facts.dateRange,
       raceDate: facts.raceDate,
       location: facts.location,
-      raceStatus: '已完赛',
+      // 分站可在 facts 里覆盖；未覆盖时沿用当前赛季默认状态。
+      raceStatus: facts.raceStatus ?? CURRENT_SEASON_CALENDAR.raceStatus,
     },
   }
 }
