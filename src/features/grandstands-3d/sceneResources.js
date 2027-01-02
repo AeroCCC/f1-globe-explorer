@@ -53,7 +53,3 @@ export function disposeMaterial(material) {
     entry.dispose?.()
   }
 }
-
-export function disposeTrackedResources(resources) {
-  resources?.disposeAll?.()
-}

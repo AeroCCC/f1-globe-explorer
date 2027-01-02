@@ -146,7 +146,6 @@ export function Grandstand3DScene({
   onAutoQualityDrop,
 }) {
   const rootRef = useRef()
-  const resourcesRef = useRef(createSceneResources())
   const dropMonitor = useRef(createFrameDropMonitor())
   const quality = resolveQualityTier(qualityId)
   const reducedMotion = prefersReducedMotion()
@@ -201,7 +200,6 @@ export function Grandstand3DScene({
   }, [classes, elevations, layout, pack, points, quality])
 
   useEffect(() => {
-    resourcesRef.current = world.resources
     const previousTone = applyToneMapping(gl)
     const root = rootRef.current
     return () => {
@@ -275,10 +273,10 @@ export function Grandstand3DScene({
       ) : (
         <>
           <mesh geometry={world.fenceL} castShadow={false}>
-            <meshStandardMaterial map={world.fenceMap} transparent opacity={0.55} alphaTest={0.15} depthWrite={false} side={DoubleSide} />
+            <meshBasicMaterial map={world.fenceMap} transparent opacity={0.95} alphaTest={0.12} depthWrite={false} side={DoubleSide} />
           </mesh>
           <mesh geometry={world.fenceR} castShadow={false}>
-            <meshStandardMaterial map={world.fenceMap} transparent opacity={0.55} alphaTest={0.15} depthWrite={false} side={DoubleSide} />
+            <meshBasicMaterial map={world.fenceMap} transparent opacity={0.95} alphaTest={0.12} depthWrite={false} side={DoubleSide} />
           </mesh>
         </>
       )}

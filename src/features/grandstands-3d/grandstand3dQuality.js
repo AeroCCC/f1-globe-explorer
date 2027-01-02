@@ -4,7 +4,7 @@ export const QUALITY_TIERS = {
     label: '高',
     dpr: 1.5,
     carCount: 5,
-    fence: 'simple',
+    fence: 'texture',
     barriers: 'all',
     shadows: true,
     shadowMapSize: 2048,
@@ -13,13 +13,14 @@ export const QUALITY_TIERS = {
     lotusRibs: 12,
     lotusCables: true,
     parking: true,
+    hutShadows: true,
   },
   medium: {
     id: 'medium',
     label: '中',
     dpr: 1.5,
     carCount: 4,
-    fence: 'simple',
+    fence: 'texture',
     barriers: 'visible',
     shadows: true,
     shadowMapSize: 1024,
@@ -28,6 +29,7 @@ export const QUALITY_TIERS = {
     lotusRibs: 12,
     lotusCables: false,
     parking: true,
+    hutShadows: false,
   },
   low: {
     id: 'low',
@@ -43,6 +45,7 @@ export const QUALITY_TIERS = {
     lotusRibs: 8,
     lotusCables: false,
     parking: false,
+    hutShadows: false,
   },
 }
 

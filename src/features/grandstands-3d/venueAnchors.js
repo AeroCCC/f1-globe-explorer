@@ -15,7 +15,7 @@ export const LAYER_Y = {
   island: 0.02,
   kerb: 0.03,
   line: 0.036,
-  grid: 0.04,
+  grid: 0.05,
 }
 
 export const PLAZA = { cx: 24, cy: -754, inner: 85, mid: 144, outer: 222 }

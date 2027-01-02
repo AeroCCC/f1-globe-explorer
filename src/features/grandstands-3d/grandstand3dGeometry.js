@@ -18,6 +18,7 @@ import {
   standPolyline,
   wrapIndex,
 } from './grandstand3dMath.js'
+import { GROUND_BOUNDS } from './venueAnchors.js'
 
 function pushVertex(positions, normals, colors, point, normal, color) {
   positions.push(point[0], point[1], point[2])
@@ -57,10 +58,8 @@ function ribbonGeometry(points, elevations, innerOffset, outerOffset, yLift, col
   return geometry
 }
 
-export const GROUND_EXTENT = { minX: -1000, maxX: 1000, minY: -1150, maxY: 900 }
-
 export function createGroundGeometry() {
-  const { minX, maxX, minY, maxY } = GROUND_EXTENT
+  const { minX, maxX, minY, maxY } = GROUND_BOUNDS
   const corners = [
     enuToThree(minX, minY, -0.04),
     enuToThree(maxX, minY, -0.04),
@@ -144,7 +143,7 @@ export function createFenceRibbon(points, elevations, side = 1) {
     const top = enuToThree(x, y, elev + 2.4)
     positions.push(...bottom, ...top)
     normals.push(nx, 0, -ny, nx, 0, -ny)
-    uvs.push(i / 8, 0, i / 8, 1)
+    uvs.push(i / 2, 0, i / 2, 2)
   }
   for (let i = 0; i < count; i += 1) {
     const a = i * 2
@@ -374,14 +373,6 @@ export function minGeometryY(geometry) {
   let minY = Infinity
   for (let i = 0; i < position.count; i += 1) minY = Math.min(minY, position.getY(i))
   return minY
-}
-
-export function pitBuildingBoxes() {
-  // 主直道对面维修区体块，只表达遮挡，不还原官方建筑。
-  return [
-    { center: [40, -318], size: [220, 18, 16] },
-    { center: [-160, -338], size: [140, 14, 12] },
-  ]
 }
 
 export { wrapIndex }

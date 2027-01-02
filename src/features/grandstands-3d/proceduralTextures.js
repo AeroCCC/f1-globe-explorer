@@ -1,4 +1,4 @@
-import { ClampToEdgeWrapping, RepeatWrapping, SRGBColorSpace } from 'three'
+import { ClampToEdgeWrapping, LinearFilter, RepeatWrapping, SRGBColorSpace } from 'three'
 
 function createCanvas(width, height = width) {
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null
@@ -106,20 +106,25 @@ export function createScreenTexture(CanvasTexture) {
 }
 
 export function createGarageNumberTexture(CanvasTexture, bayCount = 24) {
-  const canvas = createCanvas(512, 64)
+  const cell = 96
+  const canvas = createCanvas(bayCount * cell, 128)
   if (!canvas) return null
   const ctx = canvas.getContext('2d')
-  const w = 512 / bayCount
   for (let i = 0; i < bayCount; i += 1) {
     ctx.fillStyle = '#1F3A68'
-    ctx.fillRect(i * w, 0, w, 64)
+    ctx.fillRect(i * cell, 0, cell, 128)
     ctx.fillStyle = '#F4F1EA'
-    ctx.font = 'bold 28px sans-serif'
+    ctx.font = 'bold 64px sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(i + 1), i * w + w / 2, 34)
+    ctx.fillText(String(i + 1), i * cell + cell / 2, 68)
   }
-  return finishTexture(CanvasTexture, canvas)
+  const texture = finishTexture(CanvasTexture, canvas)
+  if (texture) {
+    texture.generateMipmaps = false
+    texture.minFilter = LinearFilter
+  }
+  return texture
 }
 
 export function createEventStripeTexture(CanvasTexture) {

@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  BufferGeometry,
   CanvasTexture,
   CylinderGeometry,
   DoubleSide,
@@ -10,9 +11,12 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  PlaneGeometry,
+  Quaternion,
   Vector2,
   Vector3,
 } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   enuToThree,
   interpolateStandSample,
@@ -34,6 +38,10 @@ import {
 } from './venueAnchors.js'
 import { createEventStripeTexture, createGarageNumberTexture, createScreenTexture } from './proceduralTextures.js'
 
+export const LOTUS_UMBRELLA_Y = 15.2
+export const LOTUS_CANOPY_RISE = 5.2
+export const LOTUS_CANOPY_MAX_Y = LOTUS_UMBRELLA_Y + LOTUS_CANOPY_RISE
+
 function mat(color, extras = {}) {
   return new MeshStandardMaterial({ color, roughness: 0.55, ...extras })
 }
@@ -50,6 +58,25 @@ function add(group, resources, mesh, { cast = true, receive = true } = {}) {
 
 function columnBottom() {
   return groundElevationAt() - COLUMN_SINK_M
+}
+
+function transformedBox(x, y, y0, sx, sy, sz, yaw = 0) {
+  const geometry = new BoxGeometry(sx, sy, sz)
+  geometry.rotateY(yaw)
+  const three = enuToThree(x, y, y0 + sy / 2)
+  geometry.translate(three[0], three[1], three[2])
+  return geometry
+}
+
+function mergeOrEmpty(list) {
+  if (!list.length) return new BufferGeometry()
+  const merged = mergeGeometries(list, false)
+  list.forEach((geometry) => geometry.dispose())
+  return merged
+}
+
+function addMerged(group, resources, geometries, material, flags) {
+  return add(group, resources, new Mesh(mergeOrEmpty(geometries), material), flags)
 }
 
 export function lotusRearDepth(stand) {
@@ -87,6 +114,21 @@ export function listLotusPlacements(points, elevations, pack) {
   return placements
 }
 
+export function listLotusCableSegments(placements) {
+  const cables = []
+  for (const item of placements) {
+    for (let c = 0; c < 6; c += 1) {
+      const yaw = (c / 6) * Math.PI * 2
+      cables.push({
+        rim: [item.x + Math.cos(yaw) * 13.2, item.y + Math.sin(yaw) * 13.2, LOTUS_CANOPY_MAX_Y - 0.15],
+        hub: [item.x, item.y, LOTUS_UMBRELLA_Y - 0.55],
+        canopyMaxY: LOTUS_CANOPY_MAX_Y,
+      })
+    }
+  }
+  return cables
+}
+
 export function gantryLayout(points, elevations) {
   const index = START_INDEX
   const [nx, ny] = leftNormalAt(points, index)
@@ -121,17 +163,30 @@ export function bridgeLayout(points, elevations) {
   return { index, center: points[index], deckBottom, piers, span: 70, trackElev }
 }
 
-function placeBox(group, resources, x, y, y0, sx, sy, sz, material, yaw = 0) {
-  const mesh = new Mesh(new BoxGeometry(sx, sy, sz), material)
-  const three = enuToThree(x, y, y0 + sy / 2)
-  mesh.position.set(...three)
-  mesh.rotation.y = yaw
-  return add(group, resources, mesh)
-}
-
-function latticeColumn(group, resources, x, y, height, material) {
-  const bottom = columnBottom()
-  placeBox(group, resources, x, y, bottom, 1.2, height + COLUMN_SINK_M, 1.2, material)
+export function pitComplexLayout() {
+  const southMid = [(PIT_SOUTH[0][0] + PIT_SOUTH[1][0]) / 2, (PIT_SOUTH[0][1] + PIT_SOUTH[1][1]) / 2]
+  const northMid = [(PIT_NORTH[0][0] + PIT_NORTH[1][0]) / 2, (PIT_NORTH[0][1] + PIT_NORTH[1][1]) / 2]
+  const cx = (southMid[0] + northMid[0]) / 2
+  const cy = (southMid[1] + northMid[1]) / 2
+  const dx = PIT_SOUTH[1][0] - PIT_SOUTH[0][0]
+  const dy = PIT_SOUTH[1][1] - PIT_SOUTH[0][1]
+  const length = Math.hypot(dx, dy)
+  const yaw = Math.atan2(dx, -dy)
+  const width = 30
+  // 南立面朝向主直道，车库门贴在该外立面外侧。
+  const outward = [dy / length, -dx / length]
+  const southSign = outward[1] < 0 ? 1 : -1
+  const faceX = cx + outward[0] * southSign * (width / 2)
+  const faceY = cy + outward[1] * southSign * (width / 2)
+  const doors = Array.from({ length: 24 }, (_, i) => {
+    const t = (i + 0.5) / 24 - 0.5
+    return {
+      x: faceX + (dx / length) * t * length * 0.92,
+      y: faceY + (dy / length) * t * length * 0.92,
+      bay: i + 1,
+    }
+  })
+  return { cx, cy, length, width, yaw, faceX, faceY, doors, southSign }
 }
 
 export function createLotusGrove(points, elevations, pack, quality, resources) {
@@ -156,22 +211,21 @@ export function createLotusGrove(points, elevations, pack, quality, resources) {
   const ribMat = mat('#BFC4C7')
   const ribs = new InstancedMesh(ribGeo, ribMat, placements.length * ribCount)
   const dummy = new Matrix4()
-  const pos = new Vector3()
   placements.forEach((item, i) => {
-    const umbrellaY = 15.2
-    const three = enuToThree(item.x, item.y, umbrellaY)
+    const three = enuToThree(item.x, item.y, LOTUS_UMBRELLA_Y)
     dummy.makeTranslation(three[0], three[1], three[2])
     canopy.setMatrixAt(i, dummy)
-    const colH = umbrellaY - item.columnBottom
+    const colH = LOTUS_UMBRELLA_Y - item.columnBottom
     const colThree = enuToThree(item.x, item.y, item.columnBottom + colH / 2)
-    dummy.makeTranslation(colThree[0], colThree[1], colThree[2])
-    dummy.scale(new Vector3(1, colH, 1))
+    dummy.compose(
+      new Vector3(colThree[0], colThree[1], colThree[2]),
+      new Quaternion(),
+      new Vector3(1, colH, 1),
+    )
     columns.setMatrixAt(i, dummy)
     for (let r = 0; r < ribCount; r += 1) {
-      const yaw = (r / ribCount) * Math.PI * 2
-      dummy.makeRotationY(yaw)
+      dummy.makeRotationY((r / ribCount) * Math.PI * 2)
       dummy.setPosition(three[0], three[1] + 2.4, three[2])
-      dummy.scale(new Vector3(1, 1, 1))
       ribs.setMatrixAt(i * ribCount + r, dummy)
     }
   })
@@ -183,26 +237,27 @@ export function createLotusGrove(points, elevations, pack, quality, resources) {
   add(group, resources, ribs)
 
   if (quality.lotusCables) {
-    const cableGeo = new CylinderGeometry(0.03, 0.03, 1, 4)
-    const cableMat = mat('#9aa3ad')
-    const cables = new InstancedMesh(cableGeo, cableMat, placements.length * 6)
-    placements.forEach((item, i) => {
-      for (let c = 0; c < 6; c += 1) {
-        const yaw = (c / 6) * Math.PI * 2
-        const rimX = item.x + Math.cos(yaw) * 13.2
-        const rimY = item.y + Math.sin(yaw) * 13.2
-        const top = enuToThree(rimX, rimY, 20.2)
-        const bot = enuToThree(item.x, item.y, 15.4)
-        pos.set((top[0] + bot[0]) / 2, (top[1] + bot[1]) / 2, (top[2] + bot[2]) / 2)
-        const len = Math.hypot(top[0] - bot[0], top[1] - bot[1], top[2] - bot[2])
-        dummy.identity()
-        dummy.setPosition(pos)
-        dummy.scale(new Vector3(1, len, 1))
-        cables.setMatrixAt(i * 6 + c, dummy)
-      }
+    const cables = listLotusCableSegments(placements)
+    const cableGeo = new CylinderGeometry(0.035, 0.035, 1, 5)
+    const cableMat = mat('#6d7680')
+    const cableMesh = new InstancedMesh(cableGeo, cableMat, cables.length)
+    const up = new Vector3(0, 1, 0)
+    const direction = new Vector3()
+    const midpoint = new Vector3()
+    const rotation = new Quaternion()
+    cables.forEach((cable, index) => {
+      const rim = enuToThree(cable.rim[0], cable.rim[1], cable.rim[2])
+      const hub = enuToThree(cable.hub[0], cable.hub[1], cable.hub[2])
+      direction.set(hub[0] - rim[0], hub[1] - rim[1], hub[2] - rim[2])
+      const length = direction.length() || 1
+      direction.multiplyScalar(1 / length)
+      rotation.setFromUnitVectors(up, direction)
+      midpoint.set((rim[0] + hub[0]) / 2, (rim[1] + hub[1]) / 2, (rim[2] + hub[2]) / 2)
+      dummy.compose(midpoint, rotation, new Vector3(1, length, 1))
+      cableMesh.setMatrixAt(index, dummy)
     })
-    cables.instanceMatrix.needsUpdate = true
-    add(group, resources, cables)
+    cableMesh.instanceMatrix.needsUpdate = true
+    add(group, resources, cableMesh, { cast: false })
   }
   return { group, placements }
 }
@@ -214,91 +269,125 @@ export function createBridgeAndTower(points, elevations, resources) {
   const yaw = Math.atan2(tx, -ty)
   const deckMat = mat('#D9DDDF')
   const glassMat = mat('#3E5566', { transparent: true, opacity: 0.72, roughness: 0.2 })
-  placeBox(group, resources, layout.center[0], layout.center[1], layout.deckBottom, 9, 3.2, layout.span, deckMat, yaw + Math.PI / 2)
-  placeBox(group, resources, layout.center[0], layout.center[1], layout.deckBottom + 0.6, 9.2, 1.4, layout.span - 2, glassMat, yaw + Math.PI / 2)
-  const pierMat = mat('#C5CCD0')
-  for (const pier of layout.piers) {
-    const h = layout.deckBottom - pier.bottom
-    placeBox(group, resources, pier.x - tx * 2.2, pier.y - ty * 2.2, pier.bottom, 1.6, h, 1.6, pierMat)
-    placeBox(group, resources, pier.x + tx * 2.2, pier.y + ty * 2.2, pier.bottom, 1.6, h, 1.6, pierMat)
-  }
-
-  const towerBottom = columnBottom()
-  placeBox(group, resources, CONTROL_TOWER.x, CONTROL_TOWER.y, towerBottom, 22, 28 + COLUMN_SINK_M, 16, mat('#D9DDDF'))
-  placeBox(
+  addMerged(
     group,
     resources,
-    CONTROL_TOWER.x,
-    CONTROL_TOWER.y,
-    1.2,
-    22.2,
-    26,
-    16.2,
-    mat('#3E5566', { transparent: true, opacity: 0.7 }),
+    [
+      transformedBox(layout.center[0], layout.center[1], layout.deckBottom, 9, 3.2, layout.span, yaw + Math.PI / 2),
+      transformedBox(CONTROL_TOWER.x, CONTROL_TOWER.y, 28, 60, 1.4, 18),
+    ],
+    deckMat,
   )
-  for (let floor = 4; floor <= 24; floor += 4) {
-    placeBox(group, resources, CONTROL_TOWER.x, CONTROL_TOWER.y, floor, 22.4, 0.18, 16.4, mat('#8FA3B0'), 0)
+  addMerged(
+    group,
+    resources,
+    [transformedBox(layout.center[0], layout.center[1], layout.deckBottom + 0.6, 9.2, 1.4, layout.span - 2, yaw + Math.PI / 2)],
+    glassMat,
+    { cast: false },
+  )
+  const pierMat = mat('#C5CCD0')
+  const piers = []
+  for (const pier of layout.piers) {
+    const h = layout.deckBottom - pier.bottom
+    piers.push(transformedBox(pier.x - tx * 2.2, pier.y - ty * 2.2, pier.bottom, 1.6, h, 1.6))
+    piers.push(transformedBox(pier.x + tx * 2.2, pier.y + ty * 2.2, pier.bottom, 1.6, h, 1.6))
   }
-  placeBox(group, resources, CONTROL_TOWER.x, CONTROL_TOWER.y, 28, 60, 1.4, 18, deckMat)
-  return { group, layout }
-}
+  addMerged(group, resources, piers, pierMat)
 
-function pitBuilding(group, resources, a, b, garageMap) {
-  const dx = b[0] - a[0]
-  const dy = b[1] - a[1]
-  const len = Math.hypot(dx, dy)
-  const yaw = Math.atan2(dx, -dy)
-  const cx = (a[0] + b[0]) / 2
-  const cy = (a[1] + b[1]) / 2
-  const bottom = columnBottom()
-  placeBox(group, resources, cx, cy, bottom, 12, 5.5 + COLUMN_SINK_M, len, mat('#E1E3E0'), yaw)
-  placeBox(group, resources, cx, cy, 5.5, 12.4, 5.5, len, mat('#4A6274', { transparent: true, opacity: 0.78 }), yaw)
-  placeBox(group, resources, cx, cy, 11, 13, 5, len + 0.6, mat('#B1B7CB'), yaw)
-  const bays = 24
-  for (let i = 0; i < bays; i += 1) {
-    const t = (i + 0.5) / bays
-    const x = a[0] + dx * t
-    const y = a[1] + dy * t
-    placeBox(group, resources, x, y, 0.2, 0.3, 3.4, len / bays - 0.6, mat('#6F7479'), yaw)
+  const towerBottom = columnBottom()
+  addMerged(group, resources, [transformedBox(CONTROL_TOWER.x, CONTROL_TOWER.y, towerBottom, 22, 28 + COLUMN_SINK_M, 16)], mat('#D9DDDF'))
+  addMerged(
+    group,
+    resources,
+    [transformedBox(CONTROL_TOWER.x, CONTROL_TOWER.y, 1.2, 22.2, 26, 16.2)],
+    mat('#3E5566', { transparent: true, opacity: 0.7 }),
+    { cast: false },
+  )
+  const floors = []
+  for (let floor = 4; floor <= 24; floor += 4) {
+    floors.push(transformedBox(CONTROL_TOWER.x, CONTROL_TOWER.y, floor, 22.4, 0.18, 16.4))
   }
-  if (garageMap) {
-    const lintel = new Mesh(
-      new BoxGeometry(0.12, 0.7, len * 0.92),
-      mat('#ffffff', { map: garageMap }),
-    )
-    const three = enuToThree(cx, cy, 4.3)
-    lintel.position.set(...three)
-    lintel.rotation.y = yaw
-    add(group, resources, lintel, { cast: false })
-  }
+  addMerged(group, resources, floors, mat('#8FA3B0'), { cast: false })
+  return { group, layout }
 }
 
 export function createPitComplex(points, elevations, resources) {
   const group = new Group()
+  const layout = pitComplexLayout()
   const garageMap = resources.track(createGarageNumberTexture(CanvasTexture, 24))
-  pitBuilding(group, resources, PIT_SOUTH[0], PIT_SOUTH[1], garageMap)
-  pitBuilding(group, resources, PIT_NORTH[0], PIT_NORTH[1], garageMap)
+  const bottom = columnBottom()
+  addMerged(
+    group,
+    resources,
+    [transformedBox(layout.cx, layout.cy, bottom, layout.width, 5.5 + COLUMN_SINK_M, layout.length, layout.yaw)],
+    mat('#E1E3E0'),
+  )
+  addMerged(
+    group,
+    resources,
+    [transformedBox(layout.cx, layout.cy, 5.5, layout.width + 0.4, 5.5, layout.length, layout.yaw)],
+    mat('#4A6274', { transparent: true, opacity: 0.78 }),
+    { cast: false },
+  )
+  addMerged(
+    group,
+    resources,
+    [transformedBox(layout.cx, layout.cy, 11, layout.width + 1, 5, layout.length + 0.6, layout.yaw)],
+    mat('#B1B7CB'),
+  )
 
-  const wallMat = mat('#D8D8D4')
-  const roofMat = mat('#E4E6E3')
-  const postMat = mat('#BFC4C7')
+  const doors = layout.doors.map((door) => transformedBox(door.x, door.y, 0.12, 0.55, 3.6, layout.length / 24 - 1.4, layout.yaw))
+  addMerged(group, resources, doors, mat('#6F7479'), { cast: false })
+
+  const plates = layout.doors.map((door, index) => {
+    const geometry = new PlaneGeometry(4.4, 2.4)
+    const u0 = index / 24
+    const u1 = (index + 1) / 24
+    const uv = geometry.getAttribute('uv')
+    // 赛道侧看到的是背面，U 向对调后数字才正向可读。
+    uv.setXY(0, u1, 1)
+    uv.setXY(1, u0, 1)
+    uv.setXY(2, u1, 0)
+    uv.setXY(3, u0, 0)
+    uv.needsUpdate = true
+    geometry.rotateY(layout.yaw + Math.PI / 2)
+    const outwardX = door.x - layout.cx
+    const outwardY = door.y - layout.cy
+    const outwardLen = Math.hypot(outwardX, outwardY) || 1
+    const three = enuToThree(door.x + (outwardX / outwardLen) * 0.4, door.y + (outwardY / outwardLen) * 0.4, 4.7)
+    geometry.translate(three[0], three[1], three[2])
+    return geometry
+  })
+  addMerged(
+    group,
+    resources,
+    plates,
+    garageMap ? new MeshBasicMaterial({ map: garageMap, side: DoubleSide }) : new MeshBasicMaterial({ color: '#1F3A68', side: DoubleSide }),
+    { cast: false },
+  )
+
+  const wallGeos = []
+  const roofGeos = []
+  const postGeos = []
   const start = 508
   const end = 522
   for (let i = start; i < end; i += 1) {
     const [nx, ny] = leftNormalAt(points, i)
-    const side = -1
-    const x = points[i][0] + nx * side * 17
-    const y = points[i][1] + ny * side * 17
+    const x = points[i][0] - nx * 17
+    const y = points[i][1] - ny * 17
     const [tx, ty] = tangentAt(points, i)
     const yaw = Math.atan2(tx, -ty)
     const next = points[i + 1]
     const seg = Math.hypot(next[0] - points[i][0], next[1] - points[i][1])
-    placeBox(group, resources, x, y, 0, 0.35, 1.1, seg, wallMat, yaw)
-    placeBox(group, resources, x, y, 2.8, 2.4, 0.12, seg, roofMat, yaw)
-    if ((i - start) % 1 === 0 && Math.round((i - start) * seg) % 6 < seg) {
-      placeBox(group, resources, x, y, columnBottom(), 0.16, 2.8 + COLUMN_SINK_M, 0.16, postMat)
+    wallGeos.push(transformedBox(x, y, 0, 0.35, 1.1, seg, yaw))
+    roofGeos.push(transformedBox(x, y, 2.8, 2.4, 0.12, seg, yaw))
+    if (i === start || i % 2 === 0) {
+      postGeos.push(transformedBox(x, y, columnBottom(), 0.16, 2.8 + COLUMN_SINK_M, 0.16))
     }
   }
+  addMerged(group, resources, wallGeos, mat('#D8D8D4'))
+  addMerged(group, resources, roofGeos, mat('#E4E6E3'))
+  addMerged(group, resources, postGeos, mat('#BFC4C7'))
   return group
 }
 
@@ -307,38 +396,48 @@ export function createStartGantry(points, elevations, resources) {
   const layout = gantryLayout(points, elevations)
   const steel = mat('#C5CCD0')
   const stripeMap = resources.track(createEventStripeTexture(CanvasTexture))
-  for (const column of layout.columns) {
-    latticeColumn(group, resources, column.x, column.y, layout.beamBottom + 1.4, steel)
-  }
   const [tx, ty] = tangentAt(points, layout.index)
   const yaw = Math.atan2(tx, -ty)
-  placeBox(group, resources, layout.center[0], layout.center[1], layout.beamBottom, 1.4, 1.2, layout.span, steel, yaw + Math.PI / 2)
-  const banner = new Mesh(
-    new BoxGeometry(0.08, 0.9, layout.span - 1),
-    stripeMap ? mat('#ffffff', { map: stripeMap }) : mat('#1F3A68'),
+  const steelParts = layout.columns.map((column) =>
+    transformedBox(column.x, column.y, column.bottom, 1.2, layout.beamBottom + 1.4 + COLUMN_SINK_M, 1.2),
   )
-  const bannerPos = enuToThree(layout.center[0], layout.center[1], layout.beamBottom + 0.6)
-  banner.position.set(...bannerPos)
-  banner.rotation.y = yaw + Math.PI / 2
-  add(group, resources, banner, { cast: false })
-
-  placeBox(group, resources, layout.center[0], layout.center[1], layout.beamBottom - 1.15, 0.2, 1.0, 3.2, mat('#15171A'), yaw)
+  steelParts.push(transformedBox(layout.center[0], layout.center[1], layout.beamBottom, 1.4, 1.2, layout.span, yaw + Math.PI / 2))
+  addMerged(group, resources, steelParts, steel)
+  addMerged(
+    group,
+    resources,
+    [transformedBox(layout.center[0], layout.center[1], layout.beamBottom, 0.08, 0.9, layout.span - 1, yaw + Math.PI / 2)],
+    stripeMap ? mat('#ffffff', { map: stripeMap }) : mat('#1F3A68'),
+    { cast: false },
+  )
+  addMerged(
+    group,
+    resources,
+    [transformedBox(layout.center[0], layout.center[1], layout.beamBottom - 1.15, 0.2, 1.0, 3.2, yaw)],
+    mat('#15171A'),
+    { cast: false },
+  )
   const lampMat = mat('#E1262F', { emissive: '#FF2A2A', emissiveIntensity: 1.6 })
+  const lampGeo = new CylinderGeometry(0.12, 0.12, 0.08, 10)
+  const lamps = new InstancedMesh(lampGeo, lampMat, 10)
+  const dummy = new Matrix4()
+  let cursor = 0
   for (let i = 0; i < 5; i += 1) {
     const offset = (i - 2) * 0.55
     for (const row of [0.22, -0.22]) {
-      const lamp = new Mesh(new CylinderGeometry(0.12, 0.12, 0.08, 10), lampMat)
       const three = enuToThree(
         layout.center[0] + tx * offset,
         layout.center[1] + ty * offset,
         layout.beamBottom - 1.15 + 0.5 + row,
       )
-      lamp.position.set(...three)
-      lamp.rotation.x = Math.PI / 2
-      add(group, resources, lamp, { cast: false })
+      dummy.makeRotationX(Math.PI / 2)
+      dummy.setPosition(three[0], three[1], three[2])
+      lamps.setMatrixAt(cursor, dummy)
+      cursor += 1
     }
   }
-  resources.track(lampMat)
+  lamps.instanceMatrix.needsUpdate = true
+  add(group, resources, lamps, { cast: false })
   return { group, layout }
 }
 
@@ -349,16 +448,21 @@ export function createVenueScreens(points, pack, resources) {
     ? new MeshBasicMaterial({ map, side: DoubleSide })
     : new MeshBasicMaterial({ color: '#1b2836', side: DoubleSide })
   const steel = mat('#BFC4C7')
+  const faces = []
+  const backs = []
+  const posts = []
   for (const screen of uniqueStandScreens(pack)) {
     const [x, y] = screen.point
     const hit = nearestTrackIndex(points, [x, y])
     const yaw = Math.atan2(points[hit.index][0] - x, -(points[hit.index][1] - y))
-    placeBox(group, resources, x, y, 6, 14, 8, 0.8, screenMat, yaw)
-    placeBox(group, resources, x, y, 5.85, 14.4, 8.3, 0.28, steel, yaw)
-    placeBox(group, resources, x - 5.2, y, columnBottom(), 0.7, 10 + COLUMN_SINK_M, 0.7, steel)
-    placeBox(group, resources, x + 5.2, y, columnBottom(), 0.7, 10 + COLUMN_SINK_M, 0.7, steel)
-    placeBox(group, resources, x, y + 1.6, 3.2, 0.18, 7.2, 0.18, steel)
+    faces.push(transformedBox(x, y, 6, 14, 8, 0.8, yaw))
+    backs.push(transformedBox(x, y, 5.85, 14.4, 8.3, 0.28, yaw))
+    posts.push(transformedBox(x - 5.2, y, columnBottom(), 0.7, 10 + COLUMN_SINK_M, 0.7))
+    posts.push(transformedBox(x + 5.2, y, columnBottom(), 0.7, 10 + COLUMN_SINK_M, 0.7))
+    posts.push(transformedBox(x, y + 1.6, 3.2, 0.18, 7.2, 0.18))
   }
+  addMerged(group, resources, faces, screenMat, { cast: false })
+  addMerged(group, resources, [...backs, ...posts], steel)
   return group
 }
 
