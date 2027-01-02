@@ -1,0 +1,201 @@
+.grandstand3dOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  background: #0b1016;
+  color: #f7fbff;
+  overflow: hidden;
+}
+
+.grandstand3dCanvasWrap,
+.grandstand3dCanvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.grandstand3dHud {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 10px;
+  right: 10px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.grandstand3dHud > * {
+  pointer-events: auto;
+}
+
+.grandstand3dHud strong,
+.grandstand3dHud p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.grandstand3dHud strong {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.grandstand3dBack,
+.grandstand3dQuality button,
+.grandstand3dChips button,
+.grandstand3dSeatBar button,
+.grandstand3dFallback button,
+.grandstand3dFallbackActions button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(7, 10, 16, 0.72);
+  color: #f7fbff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.grandstand3dQuality {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.grandstand3dQuality button.isActive,
+.grandstand3dChips button.isActive,
+.grandstand3dSeatBar button.isActive {
+  border-color: #e10600;
+  background: rgba(225, 6, 0, 0.28);
+}
+
+.grandstand3dChips {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(118px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.grandstand3dChips button {
+  flex: 0 0 auto;
+}
+
+.grandstand3dSeatBar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(48px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(7, 10, 16, 0.72);
+}
+
+.grandstand3dSeatBar input[type='range'] {
+  accent-color: #e10600;
+}
+
+.grandstand3dSeatBar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.grandstand3dSeatBar input[type='number'] {
+  width: 52px;
+  min-height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f7fbff;
+}
+
+.grandstand3dDisclaimer {
+  position: absolute;
+  right: 10px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  max-width: min(420px, calc(100vw - 24px));
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(7, 10, 16, 0.7);
+  color: #d7dce8;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.grandstand3dFallback {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(5, 9, 20, 0.88);
+  padding: 24px;
+  text-align: center;
+}
+
+.grandstand3dFallbackActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.grandstand3dEntry {
+  display: block;
+  width: 100%;
+  margin: 12px 0 0;
+  min-height: 40px;
+  border: 1px solid rgba(62, 240, 255, 0.45);
+  border-radius: 6px;
+  background: rgba(62, 240, 255, 0.12);
+  color: #f7fbff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.grandstand3dHint {
+  margin: 8px 0 0;
+  color: #c3c7cb;
+  font-size: 12px;
+}
+
+@media (max-width: 430px) {
+  .grandstand3dHud {
+    flex-wrap: wrap;
+  }
+
+  .grandstand3dQuality {
+    margin-left: 0;
+  }
+
+  .grandstand3dDisclaimer {
+    left: 10px;
+    right: 10px;
+    max-width: none;
+    bottom: calc(4px + env(safe-area-inset-bottom));
+  }
+
+  .grandstand3dSeatBar {
+    bottom: calc(52px + env(safe-area-inset-bottom));
+  }
+
+  .grandstand3dChips {
+    bottom: calc(148px + env(safe-area-inset-bottom));
+  }
+}

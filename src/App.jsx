@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GlobeScene } from './globe/GlobeScene'
 import { GlobeErrorBoundary } from './globe/GlobeErrorBoundary'
 import { canCreateWebGLContext, resolveGlobeStageMode } from './globe/webglSupport'
@@ -33,7 +33,22 @@ import { CircuitDrawer } from './features/drawer/CircuitDrawer'
 import { CircuitListFallback } from './features/fallback/CircuitListFallback'
 import { CircuitSearchModal } from './features/search/CircuitSearchModal'
 import { BottomStatusBar } from './features/status/BottomStatusBar'
+import { Grandstand3DErrorBoundary } from './features/grandstands-3d/Grandstand3DErrorBoundary.jsx'
+import { getLayeredEscapeAction } from './features/app-state/layeredEscape'
+import {
+  STAGE_OWNER_GLOBE,
+  STAGE_OWNER_GRANDSTAND_3D,
+  STAGE_OWNER_NONE,
+  beginStageHandoff,
+  canOfferGrandstand3d,
+  completeStageHandoff,
+  createGrandstand3dState,
+  shouldMountGlobeCanvas,
+  shouldMountGrandstand3dCanvas,
+} from './features/app-state/stageOwner'
 import './App.css'
+
+const Grandstand3DView = lazy(() => import('./features/grandstands-3d/Grandstand3DView.jsx'))
 
 function App() {
   const isMobile = useViewportMode()
@@ -53,12 +68,63 @@ function App() {
   const [globeRenderFailed, setGlobeRenderFailed] = useState(false)
   const [exitPromptVisible, setExitPromptVisible] = useState(false)
   const [grandstandGuideOpen, setGrandstandGuideOpen] = useState(false)
+  const [stageOwner, setStageOwner] = useState(STAGE_OWNER_GLOBE)
+  const [grandstand3d, setGrandstand3d] = useState(createGrandstand3dState)
+  const [grandstand3dDisabled, setGrandstand3dDisabled] = useState(false)
   const [posterPreview, setPosterPreview] = useState(null)
   const posterPreviewOpen = Boolean(posterPreview?.imageUrl)
   const posterPreviewOpenRef = useRef(posterPreviewOpen)
 
   const closeGrandstandGuide = useCallback(() => {
     setGrandstandGuideOpen(false)
+  }, [])
+
+  const pendingStageOwnerRef = useRef(null)
+  const stageHandoffRafRef = useRef(0)
+  const grandstand3dRef = useRef(grandstand3d)
+  const grandstand3dOpenRef = useRef(false)
+
+  const scheduleStageOwner = useCallback((nextOwner) => {
+    const handoff = beginStageHandoff(nextOwner)
+    pendingStageOwnerRef.current = handoff.pendingOwner
+    setStageOwner(handoff.stageOwner)
+    if (stageHandoffRafRef.current) cancelAnimationFrame(stageHandoffRafRef.current)
+    stageHandoffRafRef.current = requestAnimationFrame(() => {
+      stageHandoffRafRef.current = 0
+      setStageOwner(completeStageHandoff(pendingStageOwnerRef.current))
+      pendingStageOwnerRef.current = null
+    })
+  }, [])
+
+  const openGrandstand3d = useCallback(
+    (seat) => {
+      const next = {
+        open: true,
+        standId: seat?.standId ?? null,
+        section: seat?.section ?? null,
+        row: seat?.row ?? null,
+      }
+      grandstand3dRef.current = next
+      grandstand3dOpenRef.current = true
+      setGrandstand3d(next)
+      scheduleStageOwner(STAGE_OWNER_GRANDSTAND_3D)
+    },
+    [scheduleStageOwner],
+  )
+
+  const closeGrandstand3d = useCallback(() => {
+    grandstand3dOpenRef.current = false
+    grandstand3dRef.current = { ...grandstand3dRef.current, open: false }
+    setGrandstand3d((current) => ({ ...current, open: false }))
+    scheduleStageOwner(STAGE_OWNER_GLOBE)
+  }, [scheduleStageOwner])
+
+  const changeGrandstand3dSeat = useCallback((seat) => {
+    setGrandstand3d((current) => {
+      const next = { ...current, ...seat, open: true }
+      grandstand3dRef.current = next
+      return next
+    })
   }, [])
 
   const openPosterPreview = useCallback((preview) => {
@@ -82,9 +148,10 @@ function App() {
 
   const closeDrawer = useCallback(() => {
     // 关闭抽屉时必须清掉看台指南，否则再次打开上海站会自动弹出旧图层。
+    if (grandstand3dOpenRef.current) closeGrandstand3d()
     setGrandstandGuideOpen(false)
     selection.closeDrawer()
-  }, [selection])
+  }, [closeGrandstand3d, selection])
 
   const handleSelectCircuit = (circuitId) => {
     // 地球点选与搜索选中都走这里；Web 端 triggerHaptic 为 no-op。
@@ -103,6 +170,11 @@ function App() {
   const globeStageMode = resolveGlobeStageMode({
     webglAvailable,
     renderFailed: globeRenderFailed,
+  })
+  const webgl3dAvailable = canOfferGrandstand3d({
+    webglAvailable,
+    globeRenderFailed,
+    sessionDisabled: grandstand3dDisabled,
   })
 
   const handleOpenCompare = () => {
@@ -136,6 +208,7 @@ function App() {
   const closeGrandstandGuideRef = useRef(closeGrandstandGuide)
   const closePosterPreviewRef = useRef(closePosterPreview)
   const grandstandGuideOpenRef = useRef(grandstandGuideOpen)
+  const closeGrandstand3dRef = useRef(closeGrandstand3d)
   const lastRootBackAtRef = useRef(null)
   const exitPromptTimerRef = useRef(null)
 
@@ -167,6 +240,9 @@ function App() {
     closePosterPreviewRef.current = closePosterPreview
     grandstandGuideOpenRef.current = grandstandGuideOpen
     posterPreviewOpenRef.current = posterPreviewOpen
+    closeGrandstand3dRef.current = closeGrandstand3d
+    grandstand3dOpenRef.current = grandstand3d.open
+    grandstand3dRef.current = grandstand3d
   }, [
     closeCompareOverlay,
     circuitCompare.open,
@@ -178,6 +254,8 @@ function App() {
     closeDrawer,
     closeGrandstandGuide,
     closePosterPreview,
+    closeGrandstand3d,
+    grandstand3d,
   ])
 
   useEffect(() => {
@@ -187,10 +265,42 @@ function App() {
   }, [])
 
   useEffect(() => {
+    return () => {
+      if (stageHandoffRafRef.current) cancelAnimationFrame(stageHandoffRafRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
     if (typeof window === 'undefined') return undefined
 
     const onKeyDown = (event) => {
       if (event.key !== 'Escape') return
+      const layered = getLayeredEscapeAction({
+        grandstand3dOpen: grandstand3dOpenRef.current,
+        posterPreviewOpen: posterPreviewOpenRef.current,
+        grandstandGuideOpen: grandstandGuideOpenRef.current,
+        searchOpen: searchOpenRef.current,
+        compareOpen: compareOpenRef.current,
+        drawerOpen: drawerOpenRef.current,
+      })
+      if (layered === 'close-grandstand-3d') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        closeGrandstand3dRef.current()
+        return
+      }
+      if (layered === 'close-grandstand-guide') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        closeGrandstandGuideRef.current()
+        return
+      }
+      if (layered === 'close-drawer') {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        closeDrawerRef.current()
+        return
+      }
       const action = getCompareEscapeAction({
         searchOpen: searchOpenRef.current,
         compareOpen: compareOpenRef.current,
@@ -221,6 +331,7 @@ function App() {
           compareOpen: circuitCompare.open,
           drawerOpen: selection.drawerOpen,
           grandstandGuideOpen,
+          grandstand3dOpen: grandstand3d.open,
           posterPreviewOpen,
         }),
       })
@@ -233,7 +344,7 @@ function App() {
     }, 0)
 
     return () => window.clearTimeout(timeoutId)
-  }, [circuitCompare.open, circuitSearch.open, clearExitPrompt, grandstandGuideOpen, posterPreviewOpen, selection.drawerOpen])
+  }, [circuitCompare.open, circuitSearch.open, clearExitPrompt, grandstand3d.open, grandstandGuideOpen, posterPreviewOpen, selection.drawerOpen])
 
   useEffect(() => {
     return subscribeAppVisibility((visibilityState) => {
@@ -254,6 +365,7 @@ function App() {
         searchOpen: searchOpenRef.current,
         compareOpen: compareOpenRef.current,
         grandstandGuideOpen: grandstandGuideOpenRef.current,
+        grandstand3dOpen: grandstand3dOpenRef.current,
         posterPreviewOpen: posterPreviewOpenRef.current,
         drawerOpen: drawerOpenRef.current,
         lastRootBackAt: lastRootBackAtRef.current,
@@ -276,6 +388,11 @@ function App() {
 
       if (action.type === 'close-compare') {
         closeCompareRef.current()
+        return
+      }
+
+      if (action.type === 'close-grandstand-3d') {
+        closeGrandstand3dRef.current()
         return
       }
 
@@ -336,7 +453,7 @@ function App() {
       </header>
 
       <section className="globeStage" aria-label="可交互 3D 地球">
-        {globeStageMode === 'webgl' ? (
+        {shouldMountGlobeCanvas({ globeStageMode, stageOwner }) ? (
           <GlobeErrorBoundary fallback={globeFallback} onError={() => setGlobeRenderFailed(true)}>
             <GlobeScene
               circuits={circuitsResource.circuits}
@@ -351,10 +468,39 @@ function App() {
               onRenderFailure={() => setGlobeRenderFailed(true)}
             />
           </GlobeErrorBoundary>
-        ) : (
+        ) : globeStageMode === 'webgl' && stageOwner === STAGE_OWNER_NONE ? null : (
           globeFallback
         )}
       </section>
+
+      {shouldMountGrandstand3dCanvas({ stageOwner, grandstand3dOpen: grandstand3d.open }) ? (
+        <Grandstand3DErrorBoundary
+          onError={closeGrandstand3d}
+          fallback={
+            <div className="grandstand3dOverlay" role="alert">
+              <p>3D 视野暂不可用，已回到 2D 看台图。</p>
+              <button type="button" onClick={closeGrandstand3d}>
+                返回 2D 看台图
+              </button>
+            </div>
+          }
+        >
+          <Suspense fallback={<div className="grandstand3dOverlay" role="status">正在加载 3D 看台视野…</div>}>
+            <Grandstand3DView
+              circuitId={selection.selectedCircuitId || 'shanghai'}
+              standId={grandstand3d.standId}
+              section={grandstand3d.section}
+              row={grandstand3d.row}
+              onChangeSeat={changeGrandstand3dSeat}
+              onClose={closeGrandstand3d}
+              onContextLostTwice={() => {
+                setGrandstand3dDisabled(true)
+                closeGrandstand3d()
+              }}
+            />
+          </Suspense>
+        </Grandstand3DErrorBoundary>
+      ) : null}
 
       <CircuitDrawer
         circuit={tabResources.selectedCircuit}
@@ -366,6 +512,10 @@ function App() {
         grandstandGuideOpen={grandstandGuideOpen}
         onOpenGrandstandGuide={() => setGrandstandGuideOpen(true)}
         onCloseGrandstandGuide={closeGrandstandGuide}
+        onOpenGrandstand3d={openGrandstand3d}
+        webgl3dAvailable={webgl3dAvailable}
+        grandstand3dDisabled={grandstand3dDisabled}
+        grandstand3dOpen={grandstand3d.open}
         onToggleCompare={circuitCompare.toggleCompareCircuit}
         onOpenCompare={handleOpenCompare}
       />
@@ -435,6 +585,7 @@ function App() {
         compareOpen: circuitCompare.open,
         drawerOpen: selection.drawerOpen,
         grandstandGuideOpen,
+        grandstand3dOpen: grandstand3d.open,
         posterPreviewOpen,
       }) ? (
         <div className="androidExitPrompt" role="status" aria-live="polite">

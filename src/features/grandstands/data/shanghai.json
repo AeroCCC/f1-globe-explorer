@@ -101,7 +101,67 @@
         "gate2026": "1 号检票口",
         "shuttle": null
       },
-      "sourceNote": "位置、票价与仅售三日票来自 2026 官方票价表与座位图；体感类提示来自车迷口碑。"
+      "sourceNote": "位置、票价与仅售三日票来自 2026 官方票价表与座位图；体感类提示来自车迷口碑。",
+      "view3d": {
+        "kind": "grandstand",
+        "anchorRange": [
+          508,
+          526
+        ],
+        "side": "left",
+        "setbackMeters": 30,
+        "rows": {
+          "min": 1,
+          "max": 20
+        },
+        "baseElevation": 15.6,
+        "riserHeight": 0.57,
+        "treadDepth": 0.85,
+        "roof": {
+          "enabled": true
+        },
+        "sections": [
+          {
+            "id": "1",
+            "label": "1区",
+            "t": 0.2
+          },
+          {
+            "id": "2",
+            "label": "2区",
+            "t": 0.5
+          },
+          {
+            "id": "3",
+            "label": "3区",
+            "t": 0.8
+          }
+        ],
+        "screens": [
+          {
+            "id": "pit-main",
+            "label": "维修区大屏",
+            "point": [
+              -20,
+              -318
+            ],
+            "confidence": "approx"
+          }
+        ],
+        "defaultView": {
+          "section": "2",
+          "row": 10
+        },
+        "confidence": {
+          "anchorRange": "approx",
+          "setbackMeters": "community",
+          "rows": "community",
+          "baseElevation": "approx",
+          "riserHeight": "approx",
+          "treadDepth": "approx",
+          "roof": "verified"
+        }
+      }
     },
     {
       "id": "shanghai-a-high",
@@ -210,7 +270,67 @@
         "gate2026": "1 号检票口",
         "shuttle": null
       },
-      "sourceNote": "可视范围与票价来自 2026 官方资料；体感提示来自车迷口碑。"
+      "sourceNote": "可视范围与票价来自 2026 官方资料；体感提示来自车迷口碑。",
+      "view3d": {
+        "kind": "grandstand",
+        "anchorRange": [
+          488,
+          6
+        ],
+        "side": "left",
+        "setbackMeters": 30,
+        "rows": {
+          "min": 1,
+          "max": 20
+        },
+        "baseElevation": 15.6,
+        "riserHeight": 0.57,
+        "treadDepth": 0.85,
+        "roof": {
+          "enabled": true
+        },
+        "sections": [
+          {
+            "id": "1",
+            "label": "西翼",
+            "t": 0.18
+          },
+          {
+            "id": "2",
+            "label": "中区",
+            "t": 0.5
+          },
+          {
+            "id": "3",
+            "label": "东翼",
+            "t": 0.82
+          }
+        ],
+        "screens": [
+          {
+            "id": "pit-main",
+            "label": "维修区大屏",
+            "point": [
+              -20,
+              -318
+            ],
+            "confidence": "approx"
+          }
+        ],
+        "defaultView": {
+          "section": "2",
+          "row": 12
+        },
+        "confidence": {
+          "anchorRange": "approx",
+          "setbackMeters": "community",
+          "rows": "community",
+          "baseElevation": "approx",
+          "riserHeight": "approx",
+          "treadDepth": "approx",
+          "roof": "verified"
+        }
+      }
     },
     {
       "id": "shanghai-a-low",
@@ -294,7 +414,72 @@
         "gate2026": "1 号检票口",
         "shuttle": null
       },
-      "sourceNote": "位置与票价来自 2026 官方资料；护栏与视野提示来自车迷口碑。"
+      "sourceNote": "位置与票价来自 2026 官方资料；护栏与视野提示来自车迷口碑。",
+      "view3d": {
+        "kind": "grandstand",
+        "anchorRange": [
+          498,
+          542
+        ],
+        "side": "left",
+        "setbackMeters": 17,
+        "rows": {
+          "min": 1,
+          "max": 20
+        },
+        "baseElevation": 2.74,
+        "riserHeight": 0.47,
+        "treadDepth": 0.85,
+        "roof": {
+          "enabled": false
+        },
+        "sections": [
+          {
+            "id": "1",
+            "label": "1区",
+            "t": 0.15
+          },
+          {
+            "id": "2",
+            "label": "2区",
+            "t": 0.38
+          },
+          {
+            "id": "3",
+            "label": "3区",
+            "t": 0.62
+          },
+          {
+            "id": "4",
+            "label": "4区",
+            "t": 0.85
+          }
+        ],
+        "screens": [
+          {
+            "id": "pit-main",
+            "label": "维修区大屏",
+            "point": [
+              -20,
+              -318
+            ],
+            "confidence": "approx"
+          }
+        ],
+        "defaultView": {
+          "section": "3",
+          "row": 6
+        },
+        "confidence": {
+          "anchorRange": "approx",
+          "setbackMeters": "verified",
+          "rows": "community",
+          "baseElevation": "approx",
+          "riserHeight": "approx",
+          "treadDepth": "approx",
+          "roof": "community"
+        }
+      }
     },
     {
       "id": "shanghai-b",
@@ -390,7 +575,67 @@
         "gate2026": "1 号或 2 号检票口",
         "shuttle": null
       },
-      "sourceNote": "位置与票价来自 2026 官方资料；无顶棚等提示来自车迷口碑。官方座位图无 B 区草地。"
+      "sourceNote": "位置与票价来自 2026 官方资料；无顶棚等提示来自车迷口碑。官方座位图无 B 区草地。",
+      "view3d": {
+        "kind": "grandstand",
+        "anchorRange": [
+          16,
+          28
+        ],
+        "side": "left",
+        "setbackMeters": 25,
+        "rows": {
+          "min": 1,
+          "max": 25
+        },
+        "baseElevation": 1.5,
+        "riserHeight": 0.45,
+        "treadDepth": 0.82,
+        "roof": {
+          "enabled": false
+        },
+        "sections": [
+          {
+            "id": "1",
+            "label": "1区",
+            "t": 0.25
+          },
+          {
+            "id": "2",
+            "label": "2区",
+            "t": 0.5
+          },
+          {
+            "id": "3",
+            "label": "3区",
+            "t": 0.75
+          }
+        ],
+        "screens": [
+          {
+            "id": "t1-screen",
+            "label": "1号弯内侧屏",
+            "point": [
+              -430,
+              -360
+            ],
+            "confidence": "community"
+          }
+        ],
+        "defaultView": {
+          "section": "2",
+          "row": 8
+        },
+        "confidence": {
+          "anchorRange": "approx",
+          "setbackMeters": "community",
+          "rows": "community",
+          "baseElevation": "approx",
+          "riserHeight": "approx",
+          "treadDepth": "approx",
+          "roof": "verified"
+        }
+      }
     },
     {
       "id": "shanghai-e",
@@ -482,7 +727,76 @@
         "gate2026": "6 号检票口",
         "shuttle": "免费往返接驳车：P5 停车场（近 J 草地）↔ P13 停车场（近 E 看台）。2026 年时刻仅作参考，2027 是否沿用待核实。"
       },
-      "sourceNote": "回归、容量、屏幕、票价与接驳来自 2026 官方及现场报道。"
+      "sourceNote": "回归、容量、屏幕、票价与接驳来自 2026 官方及现场报道。",
+      "view3d": {
+        "kind": "grandstand",
+        "anchorRange": [
+          288,
+          302
+        ],
+        "side": "left",
+        "setbackMeters": 30,
+        "rows": {
+          "min": 1,
+          "max": 25
+        },
+        "baseElevation": 1.5,
+        "riserHeight": 0.45,
+        "treadDepth": 0.82,
+        "roof": {
+          "enabled": false
+        },
+        "sections": [
+          {
+            "id": "1",
+            "label": "1区",
+            "t": 0.25
+          },
+          {
+            "id": "2",
+            "label": "2区",
+            "t": 0.5
+          },
+          {
+            "id": "3",
+            "label": "3区",
+            "t": 0.75
+          }
+        ],
+        "screens": [
+          {
+            "id": "e-screen-1",
+            "label": "E区屏幕",
+            "point": [
+              -300,
+              430
+            ],
+            "confidence": "verified"
+          },
+          {
+            "id": "e-screen-2",
+            "label": "E区屏幕",
+            "point": [
+              -270,
+              450
+            ],
+            "confidence": "verified"
+          }
+        ],
+        "defaultView": {
+          "section": "2",
+          "row": 10
+        },
+        "confidence": {
+          "anchorRange": "approx",
+          "setbackMeters": "community",
+          "rows": "community",
+          "baseElevation": "approx",
+          "riserHeight": "approx",
+          "treadDepth": "approx",
+          "roof": "approx"
+        }
+      }
     },
     {
       "id": "shanghai-h",
@@ -578,7 +892,67 @@
         "gate2026": "9 号检票口",
         "shuttle": null
       },
-      "sourceNote": "位置与票价来自 2026 官方座位图与票价表；分区与防晒提示来自车迷口碑。H 与 K 同价但视野不同：H 看冲刺重刹入弯。"
+      "sourceNote": "位置与票价来自 2026 官方座位图与票价表；分区与防晒提示来自车迷口碑。H 与 K 同价但视野不同：H 看冲刺重刹入弯。",
+      "view3d": {
+        "kind": "grandstand",
+        "anchorRange": [
+          416,
+          436
+        ],
+        "side": "left",
+        "setbackMeters": 22,
+        "rows": {
+          "min": 1,
+          "max": 21
+        },
+        "baseElevation": 1.5,
+        "riserHeight": 0.45,
+        "treadDepth": 0.82,
+        "roof": {
+          "enabled": true
+        },
+        "sections": [
+          {
+            "id": "1",
+            "label": "1区",
+            "t": 0.2
+          },
+          {
+            "id": "2",
+            "label": "2区",
+            "t": 0.5
+          },
+          {
+            "id": "3",
+            "label": "3区",
+            "t": 0.8
+          }
+        ],
+        "screens": [
+          {
+            "id": "t14-screen",
+            "label": "14号弯内侧屏",
+            "point": [
+              540,
+              -450
+            ],
+            "confidence": "community"
+          }
+        ],
+        "defaultView": {
+          "section": "2",
+          "row": 8
+        },
+        "confidence": {
+          "anchorRange": "approx",
+          "setbackMeters": "community",
+          "rows": "community",
+          "baseElevation": "approx",
+          "riserHeight": "approx",
+          "treadDepth": "approx",
+          "roof": "community"
+        }
+      }
     },
     {
       "id": "shanghai-k",
@@ -671,7 +1045,67 @@
       "labelPoint": [
         389.8,
         -426.8
-      ]
+      ],
+      "view3d": {
+        "kind": "grandstand",
+        "anchorRange": [
+          458,
+          470
+        ],
+        "side": "left",
+        "setbackMeters": 22,
+        "rows": {
+          "min": 1,
+          "max": 21
+        },
+        "baseElevation": 1.5,
+        "riserHeight": 0.45,
+        "treadDepth": 0.82,
+        "roof": {
+          "enabled": true
+        },
+        "sections": [
+          {
+            "id": "1",
+            "label": "1区",
+            "t": 0.25
+          },
+          {
+            "id": "2",
+            "label": "2区",
+            "t": 0.5
+          },
+          {
+            "id": "3",
+            "label": "3区",
+            "t": 0.75
+          }
+        ],
+        "screens": [
+          {
+            "id": "t14-screen",
+            "label": "14号弯内侧屏",
+            "point": [
+              540,
+              -450
+            ],
+            "confidence": "community"
+          }
+        ],
+        "defaultView": {
+          "section": "2",
+          "row": 8
+        },
+        "confidence": {
+          "anchorRange": "approx",
+          "setbackMeters": "community",
+          "rows": "community",
+          "baseElevation": "approx",
+          "riserHeight": "approx",
+          "treadDepth": "approx",
+          "roof": "community"
+        }
+      }
     },
     {
       "id": "shanghai-grass-c",
@@ -767,7 +1201,49 @@
         "gate2026": "2 号检票口",
         "shuttle": null
       },
-      "sourceNote": "2025、2026 官方草地只有 C、F、J。未收录 L 草地与 B 区草地。"
+      "sourceNote": "2025、2026 官方草地只有 C、F、J。未收录 L 草地与 B 区草地。",
+      "view3d": {
+        "kind": "grass",
+        "anchorRange": [
+          112,
+          128
+        ],
+        "side": "left",
+        "setbackMeters": 42,
+        "slopeLevels": [
+          "bottom",
+          "middle",
+          "top"
+        ],
+        "slopeRiseM": {
+          "bottom": 0.4,
+          "middle": 1.8,
+          "top": 3.2
+        },
+        "slopeDepthM": 18,
+        "baseElevation": 0,
+        "roof": {
+          "enabled": false
+        },
+        "sections": [
+          {
+            "id": "1",
+            "label": "C草",
+            "t": 0.5
+          }
+        ],
+        "screens": [],
+        "defaultView": {
+          "section": "1",
+          "row": "middle"
+        },
+        "confidence": {
+          "anchorRange": "approx",
+          "setbackMeters": "approx",
+          "slopeLevels": "verified",
+          "roof": "verified"
+        }
+      }
     },
     {
       "id": "shanghai-grass-f",
@@ -863,7 +1339,49 @@
         "gate2026": "9 号检票口",
         "shuttle": null
       },
-      "sourceNote": "位置与票价来自 2026 官方资料。"
+      "sourceNote": "位置与票价来自 2026 官方资料。",
+      "view3d": {
+        "kind": "grass",
+        "anchorRange": [
+          348,
+          402
+        ],
+        "side": "left",
+        "setbackMeters": 40,
+        "slopeLevels": [
+          "bottom",
+          "middle",
+          "top"
+        ],
+        "slopeRiseM": {
+          "bottom": 0.4,
+          "middle": 1.8,
+          "top": 3.2
+        },
+        "slopeDepthM": 20,
+        "baseElevation": 0,
+        "roof": {
+          "enabled": false
+        },
+        "sections": [
+          {
+            "id": "1",
+            "label": "F草",
+            "t": 0.5
+          }
+        ],
+        "screens": [],
+        "defaultView": {
+          "section": "1",
+          "row": "middle"
+        },
+        "confidence": {
+          "anchorRange": "approx",
+          "setbackMeters": "approx",
+          "slopeLevels": "verified",
+          "roof": "verified"
+        }
+      }
     },
     {
       "id": "shanghai-grass-j",
@@ -969,7 +1487,49 @@
         "gate2026": "9 号检票口",
         "shuttle": "E 看台接驳车的 P5 上客点在 J 草地附近。"
       },
-      "sourceNote": "位置与票价来自 2026 官方资料。"
+      "sourceNote": "位置与票价来自 2026 官方资料。",
+      "view3d": {
+        "kind": "grass",
+        "anchorRange": [
+          438,
+          448
+        ],
+        "side": "left",
+        "setbackMeters": 56,
+        "slopeLevels": [
+          "bottom",
+          "middle",
+          "top"
+        ],
+        "slopeRiseM": {
+          "bottom": 0.5,
+          "middle": 2,
+          "top": 3.6
+        },
+        "slopeDepthM": 22,
+        "baseElevation": 0,
+        "roof": {
+          "enabled": false
+        },
+        "sections": [
+          {
+            "id": "1",
+            "label": "J草",
+            "t": 0.5
+          }
+        ],
+        "screens": [],
+        "defaultView": {
+          "section": "1",
+          "row": "middle"
+        },
+        "confidence": {
+          "anchorRange": "approx",
+          "setbackMeters": "community",
+          "slopeLevels": "verified",
+          "roof": "verified"
+        }
+      }
     }
   ],
   "transport": {
@@ -984,5 +1544,20 @@
     ]
   },
   "disclaimer": "参考信息，非官方售票渠道。票价为 2026 官方三日票参考带，请以 2027 久事体育官方开票为准。赛道轮廓来自开源数据，非官方数据；本产品与 Formula 1 官方无关联。",
-  "venueName": "上海国际赛车场"
+  "venueName": "上海国际赛车场",
+  "view3dDefaults": {
+    "eyeHeightSeatedM": 1.15,
+    "eyeHeightStandingM": 1.65,
+    "disclaimer3d": "三维空间视角模拟，非官方建筑测绘，立柱/临时设施以现场为准",
+    "elevationProfile": {
+      "baseElevationM": 0,
+      "peakElevationM": 6.74,
+      "climbStartIndex": 8,
+      "peakIndex": 34,
+      "fallEndIndex": 69,
+      "maxUphillGrade": 0.03,
+      "maxDownhillGrade": 0.08,
+      "confidence": "approx"
+    }
+  }
 }

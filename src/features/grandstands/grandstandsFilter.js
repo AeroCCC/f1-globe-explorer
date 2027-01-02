@@ -54,3 +54,7 @@ export function getGrandstandVisualState({ stand, selectedId, budgetId }) {
     dimmed: budgetId !== 'all' && !matched,
   }
 }
+
+export function canOpenGrandstand3d(stand, { webglAvailable = false, sessionDisabled = false } = {}) {
+  return Boolean(stand?.view3d) && webglAvailable === true && sessionDisabled !== true
+}
