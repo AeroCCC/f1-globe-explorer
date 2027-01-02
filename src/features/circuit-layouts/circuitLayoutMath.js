@@ -304,6 +304,75 @@ export function expandClassRuns(runs, pointCount) {
   return classes
 }
 
+function orient(a, b, c) {
+  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+}
+
+function onSegment(a, b, c) {
+  return (
+    Math.min(a[0], b[0]) - 1e-9 <= c[0] &&
+    c[0] <= Math.max(a[0], b[0]) + 1e-9 &&
+    Math.min(a[1], b[1]) - 1e-9 <= c[1] &&
+    c[1] <= Math.max(a[1], b[1]) + 1e-9
+  )
+}
+
+// 含端点接触也视为相交，避免看台贴着赛道却漏检。
+export function segmentsIntersect(a, b, c, d) {
+  const o1 = orient(a, b, c)
+  const o2 = orient(a, b, d)
+  const o3 = orient(c, d, a)
+  const o4 = orient(c, d, b)
+  if (o1 === 0 && onSegment(a, b, c)) return true
+  if (o2 === 0 && onSegment(a, b, d)) return true
+  if (o3 === 0 && onSegment(c, d, a)) return true
+  if (o4 === 0 && onSegment(c, d, b)) return true
+  return o1 * o2 < 0 && o3 * o4 < 0
+}
+
+export function polygonSelfIntersects(points) {
+  const count = points.length
+  if (count < 4) return false
+  for (let i = 0; i < count; i += 1) {
+    const a = points[i]
+    const b = points[(i + 1) % count]
+    for (let j = i + 1; j < count; j += 1) {
+      const adjacent = Math.abs(i - j) <= 1 || (i === 0 && j === count - 1)
+      if (adjacent) continue
+      const c = points[j]
+      const d = points[(j + 1) % count]
+      if (segmentsIntersect(a, b, c, d)) return true
+    }
+  }
+  return false
+}
+
+export function countPolygonPolylineIntersections(polygon, polyline, { closedPolyline = true } = {}) {
+  if (!polygon?.length || !polyline?.length) return 0
+  let hits = 0
+  const lineCount = closedPolyline ? polyline.length : polyline.length - 1
+  for (let i = 0; i < polygon.length; i += 1) {
+    const a = polygon[i]
+    const b = polygon[(i + 1) % polygon.length]
+    for (let j = 0; j < lineCount; j += 1) {
+      const c = polyline[j]
+      const d = polyline[(j + 1) % polyline.length]
+      if (segmentsIntersect(a, b, c, d)) hits += 1
+    }
+  }
+  return hits
+}
+
+export function polygonArea(points) {
+  let area = 0
+  for (let i = 0; i < points.length; i += 1) {
+    const [x1, y1] = points[i]
+    const [x2, y2] = points[(i + 1) % points.length]
+    area += x1 * y2 - x2 * y1
+  }
+  return Math.abs(area) / 2
+}
+
 export function sliceClosedRange(points, start, end) {
   if (!points.length) return []
   const count = points.length

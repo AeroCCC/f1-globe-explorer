@@ -7,7 +7,7 @@ import {
   filterGrandstandsByBudget,
   getGrandstandVisualState,
   selectBudgetAndFocus,
-  selectGrandstand,
+  selectGrandstandFromMap,
 } from './grandstandsFilter.js'
 import { GrandstandMap } from './GrandstandMap.jsx'
 import { SCORE_KEYS } from './grandstandsSchema.js'
@@ -34,13 +34,13 @@ function formatPrice(priceBand) {
   return `¥${priceBand.threeDay.toLocaleString('zh-CN')} 三日参考`
 }
 
-export function GrandstandGuideEntry({ circuitId, onOpen }) {
+export function GrandstandGuideEntry({ circuitId, circuitName, hint, onOpen }) {
   if (!hasGrandstands(circuitId)) return null
 
   return (
     <button className="grandstandGuideEntry" type="button" onClick={onOpen}>
       <span>看台选座指南</span>
-      <small>上海站分区视野、避坑与预算筛选</small>
+      <small>{[circuitName, hint].filter(Boolean).join(' · ') || '分区视野、避坑与预算筛选'}</small>
     </button>
   )
 }
@@ -103,7 +103,7 @@ export function GrandstandGuide({ circuitId, open, onClose }) {
       <section className="grandstandGuidePanel">
         <header className="grandstandGuideHeader">
           <div>
-            <p className="drawerKicker">上海国际赛车场</p>
+            <p className="drawerKicker">{payload?.pack?.venueName || '看台选座指南'}</p>
             <h2>看台选座指南</h2>
           </div>
           <button className="iconButton closeButton" type="button" onClick={onClose} aria-label="关闭看台选座指南">
@@ -140,7 +140,10 @@ export function GrandstandGuide({ circuitId, open, onClose }) {
                 grandstands={stands}
                 selectedId={view.selectedId}
                 budgetId={view.budgetId}
-                onSelect={(standId) => setView((current) => selectGrandstand(current, standId))}
+                onSelect={(standId) => {
+                  const stand = stands.find((item) => item.id === standId)
+                  setView((current) => selectGrandstandFromMap(current, stand))
+                }}
               />
 
               <div className="grandstandGuideSide">
@@ -162,7 +165,7 @@ export function GrandstandGuide({ circuitId, open, onClose }) {
                         ]
                           .filter(Boolean)
                           .join(' ')}
-                        onClick={() => setView((current) => selectGrandstand(current, stand.id))}
+                        onClick={() => setView((current) => selectGrandstandFromMap(current, stand))}
                       >
                         {stand.shortName}
                       </button>

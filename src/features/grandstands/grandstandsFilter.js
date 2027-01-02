@@ -27,6 +27,15 @@ export function selectGrandstand(state, standId) {
   return { ...state, selectedId: standId }
 }
 
+// 点到被预算置灰的看台时，先回到「全部」，避免同一看台同时 selected + dimmed。
+export function selectGrandstandFromMap(state, stand) {
+  if (!stand) return state
+  if (!matchesBudget(stand, state.budgetId)) {
+    return { budgetId: 'all', selectedId: stand.id }
+  }
+  return { ...state, selectedId: stand.id }
+}
+
 // 选中预算档后，若当前看台不匹配则聚焦该档第一个看台。
 export function selectBudgetAndFocus(state, budgetId, stands) {
   const matches = filterGrandstandsByBudget(stands, budgetId)

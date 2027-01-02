@@ -10,6 +10,7 @@ import {
   openClosedRing,
   polylineLength,
   projectLngLatToEnu,
+  segmentsIntersect,
   toRadians,
 } from './circuitLayoutMath.js'
 
@@ -59,5 +60,10 @@ describe('ENU projection', () => {
 
     expect((uncorrectedLength - correctedLength) / correctedLength).toBeGreaterThan(0.07)
     expect(boundingBox(corrected).spanX).toBeLessThan(boundingBox(uncorrected).spanX)
+  })
+
+  it('detects crossing segments used by grandstand geometry checks', () => {
+    expect(segmentsIntersect([0, 0], [2, 2], [0, 2], [2, 0])).toBe(true)
+    expect(segmentsIntersect([0, 0], [1, 0], [0, 1], [1, 1])).toBe(false)
   })
 })

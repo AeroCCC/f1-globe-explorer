@@ -6,6 +6,7 @@ import {
   getGrandstandVisualState,
   selectBudgetAndFocus,
   selectGrandstand,
+  selectGrandstandFromMap,
 } from './grandstandsFilter.js'
 
 const stands = shanghaiPack.grandstands
@@ -63,6 +64,18 @@ describe('grandstand budget filter interaction', () => {
       matched: false,
       selected: false,
       dimmed: true,
+    })
+  })
+
+  it('resets the budget filter when a dimmed stand is selected so it is never both selected and dimmed', () => {
+    const platinum = stands.find((stand) => stand.id === 'shanghai-a-platinum')
+    const next = selectGrandstandFromMap({ selectedId: 'shanghai-grass-c', budgetId: 'grass-500' }, platinum)
+
+    expect(next).toEqual({ budgetId: 'all', selectedId: 'shanghai-a-platinum' })
+    expect(getGrandstandVisualState({ stand: platinum, selectedId: next.selectedId, budgetId: next.budgetId })).toEqual({
+      matched: true,
+      selected: true,
+      dimmed: false,
     })
   })
 })

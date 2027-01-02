@@ -30,10 +30,12 @@ export function CircuitDrawer({
   compareIds = [],
   onToggleCompare,
   onOpenCompare,
+  grandstandGuideOpen = false,
+  onOpenGrandstandGuide,
+  onCloseGrandstandGuide,
 }) {
   const [generatedAiInsight, setGeneratedAiInsight] = useState(null)
   const [aiGenerationState, setAiGenerationState] = useState({ status: 'idle', message: '' })
-  const [grandstandGuideCircuitId, setGrandstandGuideCircuitId] = useState(null)
   const backdropPointerDownRef = useRef(false)
   // 关闭抽屉不会卸载本组件；用 inflight 锁避免生成中再次触发重复 POST。
   const aiGenerateInflightRef = useRef(false)
@@ -211,7 +213,7 @@ export function CircuitDrawer({
           circuit={circuit}
           activeTab={activeTab}
           onTabChange={onTabChange}
-          onOpenGrandstandGuide={() => setGrandstandGuideCircuitId(circuit.circuitId)}
+          onOpenGrandstandGuide={onOpenGrandstandGuide}
           generatedAiInsight={generatedAiInsight?.circuitId === circuit.circuitId ? generatedAiInsight : null}
           aiGenerationState={aiGenerationState}
           onGenerateAiInsight={handleGenerateAiInsight}
@@ -225,8 +227,8 @@ export function CircuitDrawer({
       </aside>
       <GrandstandGuide
         circuitId={circuit.circuitId}
-        open={open && grandstandGuideCircuitId === circuit.circuitId}
-        onClose={() => setGrandstandGuideCircuitId(null)}
+        open={open && grandstandGuideOpen}
+        onClose={onCloseGrandstandGuide}
       />
     </>
   )
@@ -250,6 +252,7 @@ function DrawerTabContent({
         model={model}
         onTabChange={onTabChange}
         circuitId={circuit.circuitId}
+        circuitName={circuit.displayName}
         onOpenGrandstandGuide={onOpenGrandstandGuide}
       />
     )
@@ -277,6 +280,7 @@ function DrawerTabContent({
       model={getCircuitTabModel(circuit, 'overview')}
       onTabChange={onTabChange}
       circuitId={circuit.circuitId}
+      circuitName={circuit.displayName}
       onOpenGrandstandGuide={onOpenGrandstandGuide}
     />
   )

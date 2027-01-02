@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import shanghaiLayout from '../circuit-layouts/data/shanghai.json'
+import {
+  countPolygonPolylineIntersections,
+  polygonSelfIntersects,
+} from '../circuit-layouts/circuitLayoutMath.js'
+import { getStandPolygons } from './grandstandsSchema.js'
 import shanghaiPack from './data/shanghai.json'
 
 const OFFICIAL_IDS = [
@@ -53,5 +59,29 @@ describe('shanghai grandstand facts', () => {
     expect(shanghaiPack.transport.metro).toContain('花桥')
     expect(shanghaiPack.transport.exitTips.join(' ')).toContain('白银路')
     expect(shanghaiPack.disclaimer).toContain('2027 久事体育官方开票为准')
+  })
+
+  it('keeps every Shanghai stand polygon simple and clear of the track polyline', () => {
+    for (const stand of shanghaiPack.grandstands) {
+      for (const polygon of getStandPolygons(stand)) {
+        expect(polygonSelfIntersects(polygon), `${stand.id} 自交`).toBe(false)
+        expect(
+          countPolygonPolylineIntersections(polygon, shanghaiLayout.points),
+          `${stand.id} 与赛道相交`,
+        ).toBe(0)
+      }
+    }
+  })
+
+  it('splits grass seating and roof notes so F and J match C confidence levels', () => {
+    for (const id of ['shanghai-grass-c', 'shanghai-grass-f', 'shanghai-grass-j']) {
+      const stand = shanghaiPack.grandstands.find((item) => item.id === id)
+      expect(stand.pitfalls).toEqual(
+        expect.arrayContaining([
+          { text: '草坪区无固定座位。', confidence: 'verified' },
+          { text: '无顶棚；下雨时草地泥泞，需带雨具。', confidence: 'community' },
+        ]),
+      )
+    }
   })
 })

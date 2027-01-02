@@ -9,13 +9,3 @@ export const SHANGHAI_SEGMENT_RANGES = {
   SEG_T14_T15: [[436, 451]],
   SEG_T16: [[452, 481]],
 }
-
-export function resolveSegmentRanges(segmentIds, table = SHANGHAI_SEGMENT_RANGES) {
-  const ranges = []
-  for (const id of segmentIds) {
-    const item = table[id]
-    if (!item) continue
-    ranges.push(...item)
-  }
-  return ranges
-}

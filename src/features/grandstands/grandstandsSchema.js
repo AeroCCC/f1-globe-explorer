@@ -64,10 +64,9 @@ function validateGrandstand(stand, index, pointCount, errors) {
   if (typeof stand.name !== 'string' || !stand.name) errors.push(`${path}.name 必填`)
   if (!CATEGORIES.has(stand.category)) errors.push(`${path}.category 非法`)
   if (!isPoint(stand.anchor)) errors.push(`${path}.anchor 必须是米制坐标`)
-  if (stand.shape?.type !== 'polygon' || !Array.isArray(stand.shape.points) || stand.shape.points.length < 3) {
-    errors.push(`${path}.shape 必须是至少 3 点的 polygon`)
-  } else if (!stand.shape.points.every(isPoint)) {
-    errors.push(`${path}.shape.points 坐标非法`)
+  const polygons = getStandPolygons(stand)
+  if (!polygons.length || polygons.some((polygon) => polygon.length < 3 || !polygon.every(isPoint))) {
+    errors.push(`${path}.shape 必须是至少 3 点的 polygon 或 multipolygon`)
   }
   if (!Array.isArray(stand.visibleSegmentRange) || stand.visibleSegmentRange.length === 0) {
     errors.push(`${path}.visibleSegmentRange 不能为空`)
@@ -81,6 +80,16 @@ function validateGrandstand(stand, index, pointCount, errors) {
   if (!stand.priceBand || stand.priceBand.currency !== 'CNY' || !isFiniteNumber(stand.priceBand.threeDay)) {
     errors.push(`${path}.priceBand 必须包含 2026 三日参考价`)
   }
+}
+
+export function getStandPolygons(stand) {
+  if (stand?.shape?.type === 'multipolygon' && Array.isArray(stand.shape.polygons)) {
+    return stand.shape.polygons
+  }
+  if (stand?.shape?.type === 'polygon' && Array.isArray(stand.shape.points)) {
+    return [stand.shape.points]
+  }
+  return []
 }
 
 export function validateGrandstandsPack(pack, { pointCount } = {}) {
