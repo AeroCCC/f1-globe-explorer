@@ -46,7 +46,8 @@
 .grandstand3dQuality button,
 .grandstand3dChips button,
 .grandstand3dSeatBar button,
-.grandstand3dFallback button {
+.grandstand3dFallback button,
+.grandstand3dFallbackActions button {
   min-height: 36px;
   padding: 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -146,6 +147,13 @@
   background: rgba(5, 9, 20, 0.88);
   padding: 24px;
   text-align: center;
+}
+
+.grandstand3dFallbackActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
 }
 
 .grandstand3dEntry {

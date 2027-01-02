@@ -165,16 +165,22 @@ function addQuad(positions, normals, indices, a, b, c, d, normal) {
   indices.push(base, base + 2, base + 1, base, base + 3, base + 2)
 }
 
+function standSampleCount(sliceLength) {
+  // 长看台隔点采样，给基座和顶棚立柱留出三角面预算。
+  return Math.max(4, Math.ceil(sliceLength / 2) + 1)
+}
+
 export function createGrandstandGeometry(points, elevations, stand) {
   const view3d = stand.view3d
   const positions = []
   const normals = []
   const indices = []
   const slice = standPolyline(points, view3d.anchorRange)
-  const samples = Math.max(4, slice.length)
+  const samples = standSampleCount(slice.length)
   const rows = view3d.kind === 'grass' ? 3 : (view3d.rows?.max ?? 12)
   const tread = view3d.kind === 'grass' ? (view3d.slopeDepthM ?? 18) / 3 : (view3d.treadDepth ?? 0.82)
   const riser = view3d.kind === 'grass' ? 0.7 : (view3d.riserHeight ?? 0.45)
+  const groundY = 0
 
   for (let s = 0; s < samples - 1; s += 1) {
     const t0 = s / (samples - 1)
@@ -198,6 +204,58 @@ export function createGrandstandGeometry(points, elevations, stand) {
       addQuad(positions, normals, indices, p01, p11, p10, p00, [0, 1, 0])
       addQuad(positions, normals, indices, p01, r00, r10, p11, [n0[0], 0.2, -n0[1]])
     }
+
+    if (view3d.kind !== 'grass') {
+      const front = view3d.setbackMeters ?? 20
+      const back = front + rows * tread
+      const yFrontA = a.elevation + (view3d.baseElevation ?? 0)
+      const yFrontB = b.elevation + (view3d.baseElevation ?? 0)
+      const yBackA = yFrontA + rows * riser
+      const yBackB = yFrontB + rows * riser
+      // 基座落在地面，避免 A 上 / 铂金从远处看成悬空薄板；前墙低于首排，不挡朝向赛道的视野。
+      addQuad(
+        positions,
+        normals,
+        indices,
+        enuToThree(a.point[0] + n0[0] * front, a.point[1] + n0[1] * front, groundY),
+        enuToThree(b.point[0] + n1[0] * front, b.point[1] + n1[1] * front, groundY),
+        enuToThree(b.point[0] + n1[0] * front, b.point[1] + n1[1] * front, yFrontB),
+        enuToThree(a.point[0] + n0[0] * front, a.point[1] + n0[1] * front, yFrontA),
+        [-n0[0], 0, n0[1]],
+      )
+      addQuad(
+        positions,
+        normals,
+        indices,
+        enuToThree(a.point[0] + n0[0] * back, a.point[1] + n0[1] * back, groundY),
+        enuToThree(a.point[0] + n0[0] * back, a.point[1] + n0[1] * back, yBackA),
+        enuToThree(b.point[0] + n1[0] * back, b.point[1] + n1[1] * back, yBackB),
+        enuToThree(b.point[0] + n1[0] * back, b.point[1] + n1[1] * back, groundY),
+        [n0[0], 0, -n0[1]],
+      )
+    }
+  }
+
+  if (view3d.kind !== 'grass') {
+    const rowsMax = rows
+    const front = view3d.setbackMeters ?? 20
+    const back = front + rowsMax * tread
+    for (const t of [0, 1]) {
+      const sample = interpolateStandSample(points, elevations, view3d.anchorRange, t)
+      const normal = sideNormalAt(points, sample.index, view3d.side)
+      const yFront = sample.elevation + (view3d.baseElevation ?? 0)
+      const yBack = yFront + rowsMax * riser
+      addQuad(
+        positions,
+        normals,
+        indices,
+        enuToThree(sample.point[0] + normal[0] * front, sample.point[1] + normal[1] * front, groundY),
+        enuToThree(sample.point[0] + normal[0] * back, sample.point[1] + normal[1] * back, groundY),
+        enuToThree(sample.point[0] + normal[0] * back, sample.point[1] + normal[1] * back, yBack),
+        enuToThree(sample.point[0] + normal[0] * front, sample.point[1] + normal[1] * front, yFront),
+        [0, 0, 1],
+      )
+    }
   }
 
   const geometry = new BufferGeometry()
@@ -214,11 +272,12 @@ export function createRoofGeometry(points, elevations, stand) {
   const normals = []
   const indices = []
   const slice = standPolyline(points, view3d.anchorRange)
-  const samples = Math.max(4, slice.length)
+  const samples = standSampleCount(slice.length)
   const rows = view3d.rows?.max ?? 12
   const depthFront = view3d.setbackMeters ?? 20
   const depthBack = depthFront + rows * (view3d.treadDepth ?? 0.82) + 1.2
-  const roofY = (view3d.baseElevation ?? 0) + rows * (view3d.riserHeight ?? 0.45) + 4.2
+  const standTop = (view3d.baseElevation ?? 0) + rows * (view3d.riserHeight ?? 0.45)
+  const roofY = standTop + 4.2
 
   for (let s = 0; s < samples - 1; s += 1) {
     const a = interpolateStandSample(points, elevations, view3d.anchorRange, s / (samples - 1))
@@ -237,6 +296,38 @@ export function createRoofGeometry(points, elevations, stand) {
       enuToThree(a.point[0] + n0[0] * depthBack, a.point[1] + n0[1] * depthBack, yA + 0.6),
       [0, 1, 0],
     )
+    // 顶棚后沿落到看台后墙，避免顶棚单独悬空；立面在座位后方，不挡朝向赛道的视野。
+    addQuad(
+      positions,
+      normals,
+      indices,
+      enuToThree(a.point[0] + n0[0] * depthBack, a.point[1] + n0[1] * depthBack, a.elevation + standTop),
+      enuToThree(b.point[0] + n1[0] * depthBack, b.point[1] + n1[1] * depthBack, b.elevation + standTop),
+      enuToThree(b.point[0] + n1[0] * depthBack, b.point[1] + n1[1] * depthBack, yB + 0.6),
+      enuToThree(a.point[0] + n0[0] * depthBack, a.point[1] + n0[1] * depthBack, yA + 0.6),
+      [n0[0], 0, -n0[1]],
+    )
+  }
+
+  for (let s = 0; s < samples; s += 3) {
+    const sample = interpolateStandSample(points, elevations, view3d.anchorRange, s / (samples - 1))
+    const normal = sideNormalAt(points, sample.index, view3d.side)
+    const tangent = [-normal[1], normal[0]]
+    const half = 0.18
+    const x = sample.point[0] + normal[0] * depthBack
+    const y = sample.point[1] + normal[1] * depthBack
+    const y0 = sample.elevation + standTop
+    const y1 = sample.elevation + roofY
+    addQuad(
+      positions,
+      normals,
+      indices,
+      enuToThree(x + tangent[0] * half, y + tangent[1] * half, y0),
+      enuToThree(x - tangent[0] * half, y - tangent[1] * half, y0),
+      enuToThree(x - tangent[0] * half, y - tangent[1] * half, y1),
+      enuToThree(x + tangent[0] * half, y + tangent[1] * half, y1),
+      [normal[0], 0, -normal[1]],
+    )
   }
 
   const geometry = new BufferGeometry()
@@ -251,6 +342,14 @@ export function countTriangles(geometry) {
   if (geometry.index) return geometry.index.count / 3
   const position = geometry.getAttribute('position')
   return position ? position.count / 3 : 0
+}
+
+export function minGeometryY(geometry) {
+  const position = geometry?.getAttribute?.('position')
+  if (!position) return Infinity
+  let minY = Infinity
+  for (let i = 0; i < position.count; i += 1) minY = Math.min(minY, position.getY(i))
+  return minY
 }
 
 export function pitBuildingBoxes() {

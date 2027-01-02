@@ -80,37 +80,53 @@ function rangeProgress(index, start, end, count) {
 // 主直道低位 → T1 爬升 → T2 达峰 → T3–T4 回落，余弦平滑，限制相邻坡度。
 export function buildTrackElevation(points, elevationProfile = {}) {
   const count = points.length
-  const elevation = Array.from({ length: count }, () => elevationProfile.baseElevationM ?? 0)
   const peak = elevationProfile.peakElevationM ?? 6.74
   const climbStart = elevationProfile.climbStartIndex ?? 0
   const peakIndex = elevationProfile.peakIndex ?? 34
   const fallEnd = elevationProfile.fallEndIndex ?? 69
-  const maxGrade = elevationProfile.maxDownhillGrade ?? 0.08
+  const maxUp = elevationProfile.maxUphillGrade ?? 0.03
+  const maxDown = elevationProfile.maxDownhillGrade ?? 0.08
 
-  for (let i = 0; i < count; i += 1) {
-    const climbing = indexInClosedRange(i, climbStart, peakIndex, count)
-    const falling = indexInClosedRange(i, peakIndex, fallEnd, count)
-    if (climbing) {
-      elevation[i] = cosineLerp(0, peak, rangeProgress(i, climbStart, peakIndex, count))
-    } else if (falling) {
-      elevation[i] = cosineLerp(peak, 0, rangeProgress(i, peakIndex, fallEnd, count))
-    }
-  }
-
-  for (let pass = 0; pass < 4; pass += 1) {
+  const paint = (startIndex) => {
+    const next = Array.from({ length: count }, () => elevationProfile.baseElevationM ?? 0)
     for (let i = 0; i < count; i += 1) {
-      const next = wrapIndex(i + 1, count)
-      const dist = Math.hypot(points[next][0] - points[i][0], points[next][1] - points[i][1]) || 10
-      const limit = dist * maxGrade
-      const delta = elevation[next] - elevation[i]
-      if (delta > limit) elevation[next] = elevation[i] + limit
-      if (delta < -limit) elevation[next] = elevation[i] - limit
+      const climbing = indexInClosedRange(i, startIndex, peakIndex, count)
+      const falling = indexInClosedRange(i, peakIndex, fallEnd, count)
+      if (climbing) {
+        next[i] = cosineLerp(0, peak, rangeProgress(i, startIndex, peakIndex, count))
+      } else if (falling) {
+        next[i] = cosineLerp(peak, 0, rangeProgress(i, peakIndex, fallEnd, count))
+      }
+    }
+    return next
+  }
+
+  const clampGrades = (values) => {
+    for (let pass = 0; pass < 8; pass += 1) {
+      for (let i = 0; i < count; i += 1) {
+        const next = wrapIndex(i + 1, count)
+        const dist = Math.hypot(points[next][0] - points[i][0], points[next][1] - points[i][1]) || 10
+        const delta = values[next] - values[i]
+        const upLimit = dist * maxUp
+        const downLimit = dist * maxDown
+        if (delta > upLimit) values[next] = values[i] + upLimit
+        if (delta < -downLimit) values[next] = values[i] - downLimit
+      }
     }
   }
 
-  const peakValue = Math.max(...elevation)
-  const scale = peakValue > 0 ? peak / peakValue : 1
-  return elevation.map((value) => value * scale)
+  // 余弦爬升中段可能超过 3%；先夹紧，不够峰高再向前拉长爬升段，避免事后放大坡度。
+  let start = climbStart
+  let elevation = paint(start)
+  clampGrades(elevation)
+  while (Math.max(...elevation) < peak - 0.02 && start !== peakIndex) {
+    start = wrapIndex(start - 1, count)
+    elevation = paint(start)
+    clampGrades(elevation)
+    if (start === 0 && climbStart !== 0) break
+  }
+  clampGrades(elevation)
+  return elevation
 }
 
 export function indexInClosedRange(index, start, end, count) {
@@ -128,6 +144,39 @@ export function maxAdjacentGrade(points, elevation) {
     max = Math.max(max, Math.abs(elevation[next] - elevation[i]) / dist)
   }
   return max
+}
+
+export function maxUphillGrade(points, elevation) {
+  let max = 0
+  for (let i = 0; i < points.length; i += 1) {
+    const next = wrapIndex(i + 1, points.length)
+    const dist = Math.hypot(points[next][0] - points[i][0], points[next][1] - points[i][1]) || 1
+    max = Math.max(max, (elevation[next] - elevation[i]) / dist)
+  }
+  return max
+}
+
+export function maxDownhillGrade(points, elevation) {
+  let max = 0
+  for (let i = 0; i < points.length; i += 1) {
+    const next = wrapIndex(i + 1, points.length)
+    const dist = Math.hypot(points[next][0] - points[i][0], points[next][1] - points[i][1]) || 1
+    max = Math.max(max, (elevation[i] - elevation[next]) / dist)
+  }
+  return max
+}
+
+export function grassLevelLabel(level) {
+  if (level === 'bottom') return '坡底'
+  if (level === 'top') return '坡顶'
+  return '坡中'
+}
+
+export function formatStandHudTitle(stand, section, row) {
+  if (stand?.view3d?.kind === 'grass') {
+    return `${stand.shortName} · ${grassLevelLabel(row)}`
+  }
+  return `${stand?.shortName ?? ''} · ${section} 区 · ${row} 排`
 }
 
 export function standPolyline(points, anchorRange) {

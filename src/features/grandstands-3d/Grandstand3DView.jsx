@@ -4,6 +4,7 @@ import { attachWebGLContextRecovery, isPageHidden, readDocumentVisibility } from
 import { subscribeAppVisibility } from '../../platform/nativeBridge.js'
 import { getCanvasFrameloop } from '../../platform/appVisibility.js'
 import { loadGrandstands } from '../grandstands/loadGrandstands.js'
+import { nextContextLossState } from '../app-state/stageOwner.js'
 import { Grandstand3DErrorBoundary } from './Grandstand3DErrorBoundary.jsx'
 import { Grandstand3DScene } from './Grandstand3DScene.jsx'
 import {
@@ -11,6 +12,8 @@ import {
   clampPitch,
   clampRow,
   enuToThree,
+  formatStandHudTitle,
+  grassLevelLabel,
   nearestTrackDistanceM,
   readSeatPose,
   relativeScreenBearing,
@@ -19,13 +22,22 @@ import {
 import { nextLowerQuality, resolveQualityTier } from './grandstand3dQuality.js'
 import './grandstand3d.css'
 
-function FallbackPanel({ message, onClose }) {
+const SKY_CLEAR_COLOR = '#8fb4d4'
+
+function FallbackPanel({ message, onClose, onReload }) {
   return (
     <div className="grandstand3dFallback" role="alert">
       <p>{message}</p>
-      <button type="button" onClick={onClose}>
-        返回 2D 看台图
-      </button>
+      <div className="grandstand3dFallbackActions">
+        {onReload ? (
+          <button type="button" onClick={onReload}>
+            重新加载 3D
+          </button>
+        ) : null}
+        <button type="button" onClick={onClose}>
+          返回 2D 看台图
+        </button>
+      </div>
     </div>
   )
 }
@@ -75,8 +87,10 @@ export default function Grandstand3DView({
   )
   const [contextLost, setContextLost] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [canvasKey, setCanvasKey] = useState(0)
   const lossCountRef = useRef(0)
   const detachRef = useRef(null)
+  const glRef = useRef(null)
   const qualityLockRef = useRef(0)
   const quality = resolveQualityTier(qualityId)
   const pose = useMemo(() => {
@@ -156,17 +170,33 @@ export default function Grandstand3DView({
     pinchRef.current = dist
   }
 
+  const applySkyClear = (gl) => {
+    gl?.setClearColor?.(SKY_CLEAR_COLOR, 1)
+  }
+
+  const reloadCanvas = () => {
+    setContextLost(false)
+    setCanvasKey((current) => current + 1)
+  }
+
   const handleCreated = ({ gl }) => {
-    gl?.setClearColor?.('#8fb4d4', 1)
+    glRef.current = gl
+    applySkyClear(gl)
     detachRef.current?.()
     detachRef.current = attachWebGLContextRecovery(gl?.domElement, {
       onLost: () => {
-        lossCountRef.current += 1
+        const next = nextContextLossState({ consecutiveLosses: lossCountRef.current })
+        lossCountRef.current = next.consecutiveLosses
         setContextLost(true)
-        if (lossCountRef.current >= 2) onContextLostTwice?.()
+        if (next.sessionDisabled) onContextLostTwice?.()
       },
       onRestored: () => {
-        if (lossCountRef.current < 2) setContextLost(false)
+        const next = nextContextLossState({ consecutiveLosses: lossCountRef.current, restored: true })
+        lossCountRef.current = next.consecutiveLosses
+        // 恢复后重设清屏色，并重建 Canvas，避免天空掉回纯黑。
+        applySkyClear(glRef.current)
+        setContextLost(false)
+        setCanvasKey((current) => current + 1)
       },
     })
   }
@@ -212,6 +242,7 @@ export default function Grandstand3DView({
           }}
         >
           <Canvas
+            key={canvasKey}
             className="grandstand3dCanvas"
             dpr={[1, quality.dpr]}
             camera={{ fov: 62, near: 0.1, far: 4000, position: pose.three }}
@@ -238,12 +269,10 @@ export default function Grandstand3DView({
             返回 2D
           </button>
           <div>
-            <strong>
-              {stand.shortName} · {isGrass ? currentRow : `${currentSection} 区 · ${currentRow} 排`}
-            </strong>
+            <strong>{formatStandHudTitle(stand, currentSection, currentRow)}</strong>
             <p>距赛道约 {hud.distance.toFixed(0)} m（模拟）</p>
             <p>视点离地约 {hud.height.toFixed(1)} m（模拟）</p>
-            <p>可视：{hud.corners.join('、') || '模拟视野'}</p>
+            <p>分区参考可见范围：{hud.corners.join('、') || '模拟视野'}</p>
             <p>大屏：{hud.screenLabel}</p>
           </div>
           <div className="grandstand3dQuality" role="group" aria-label="画质">
@@ -291,7 +320,7 @@ export default function Grandstand3DView({
                 className={currentRow === level ? 'isActive' : ''}
                 onClick={() => applySeat({ row: level })}
               >
-                {level === 'bottom' ? '坡底' : level === 'top' ? '坡顶' : '坡中'}
+                {grassLevelLabel(level)}
               </button>
             ))
           ) : (
@@ -336,7 +365,11 @@ export default function Grandstand3DView({
         <p className="grandstand3dDisclaimer">{pack.view3dDefaults?.disclaimer3d}</p>
 
         {contextLost ? (
-          <FallbackPanel message="3D 视野正在恢复。若无法恢复，请返回 2D 看台图。" onClose={onClose} />
+          <FallbackPanel
+            message="3D 视野正在恢复。若无法恢复，请重新加载或返回 2D 看台图。"
+            onClose={onClose}
+            onReload={reloadCanvas}
+          />
         ) : null}
       </div>
     </Grandstand3DErrorBoundary>

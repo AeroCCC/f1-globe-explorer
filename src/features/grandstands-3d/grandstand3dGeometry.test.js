@@ -4,24 +4,42 @@ import shanghaiPack from '../grandstands/data/shanghai.json'
 import { buildTrackElevation } from './grandstand3dMath.js'
 import {
   countTriangles,
+  createFenceRibbon,
   createGrandstandGeometry,
+  createGroundGeometry,
   createKerbRibbons,
   createRoofGeometry,
+  createRunoffRibbons,
   createTrackRibbon,
+  minGeometryY,
 } from './grandstand3dGeometry.js'
 
 describe('grandstand 3D geometry budget', () => {
   it('keeps procedural scene triangles under 25000', () => {
     const elevations = buildTrackElevation(shanghaiLayout.points, shanghaiPack.view3dDefaults.elevationProfile)
-    let triangles = countTriangles(createTrackRibbon(shanghaiLayout.points, elevations))
+    let triangles = countTriangles(createGroundGeometry(shanghaiLayout.points))
+    triangles += countTriangles(createTrackRibbon(shanghaiLayout.points, elevations))
     const kerbs = createKerbRibbons(shanghaiLayout.points, elevations)
+    const runoff = createRunoffRibbons(shanghaiLayout.points, elevations)
     triangles += countTriangles(kerbs.left) + countTriangles(kerbs.right)
+    triangles += countTriangles(runoff.left) + countTriangles(runoff.right)
+    triangles += countTriangles(createFenceRibbon(shanghaiLayout.points, elevations, 1))
+    triangles += countTriangles(createFenceRibbon(shanghaiLayout.points, elevations, -1))
     for (const stand of shanghaiPack.grandstands) {
       triangles += countTriangles(createGrandstandGeometry(shanghaiLayout.points, elevations, stand))
       triangles += countTriangles(createRoofGeometry(shanghaiLayout.points, elevations, stand))
     }
     expect(triangles).toBeGreaterThan(1000)
     expect(triangles).toBeLessThanOrEqual(25000)
+  })
+
+  it('anchors non-grass stands to the ground instead of floating at baseElevation', () => {
+    const elevations = buildTrackElevation(shanghaiLayout.points, shanghaiPack.view3dDefaults.elevationProfile)
+    for (const stand of shanghaiPack.grandstands) {
+      if (stand.view3d.kind === 'grass') continue
+      const geometry = createGrandstandGeometry(shanghaiLayout.points, elevations, stand)
+      expect(minGeometryY(geometry), stand.id).toBeLessThanOrEqual(0.05)
+    }
   })
 
   it('winds the track ribbon so the racing surface faces upward', () => {

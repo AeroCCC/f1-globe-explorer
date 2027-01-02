@@ -8,7 +8,10 @@ import {
   clampRow,
   detectSide,
   eyeHeightForStand,
+  formatStandHudTitle,
   maxAdjacentGrade,
+  maxDownhillGrade,
+  maxUphillGrade,
   nearestTrackDistanceM,
   resolveSeatPose,
 } from './grandstand3dMath.js'
@@ -27,7 +30,23 @@ describe('grandstand 3D math', () => {
     expect(peak - trough).toBeGreaterThan(6.5)
     expect(peak - trough).toBeLessThan(7.0)
     expect(maxAdjacentGrade(points, elevation)).toBeLessThanOrEqual(0.0801)
+    expect(maxUphillGrade(points, elevation)).toBeLessThanOrEqual(0.0301)
+    expect(maxDownhillGrade(points, elevation)).toBeLessThanOrEqual(0.0801)
     expect(elevation[profile.peakIndex]).toBeGreaterThan(6.4)
+  })
+
+  it('formats grass HUD titles in Chinese without internal slope ids', () => {
+    for (const stand of shanghaiPack.grandstands.filter((item) => item.view3d.kind === 'grass')) {
+      for (const level of stand.view3d.slopeLevels) {
+        const title = formatStandHudTitle(stand, stand.view3d.defaultView.section, level)
+        expect(title).toContain(stand.shortName)
+        expect(title).not.toMatch(/bottom|middle|top/)
+      }
+    }
+    const grass = shanghaiPack.grandstands.find((item) => item.id === 'shanghai-grass-c')
+    expect(formatStandHudTitle(grass, '1', 'bottom')).toBe('C草 · 坡底')
+    expect(formatStandHudTitle(grass, '1', 'middle')).toBe('C草 · 坡中')
+    expect(formatStandHudTitle(grass, '1', 'top')).toBe('C草 · 坡顶')
   })
 
   it('keeps every Shanghai stand on the same side as its 2D anchor and facing the track', () => {
