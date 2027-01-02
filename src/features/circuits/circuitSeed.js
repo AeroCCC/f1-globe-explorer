@@ -399,7 +399,7 @@ const baseCircuitSeed = [
     latitude: 1.2914,
     longitude: 103.864,
     trackType: 'Street Circuit',
-    lengthKm: 5.063,
+    lengthKm: 4.940,
     turns: 19,
     firstGrandPrix: 2008,
     isCurrentSeason: true,

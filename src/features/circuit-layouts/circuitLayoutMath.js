@@ -251,6 +251,8 @@ export function buildCircuitLayout({
   const curvatures = computeCurvatures(centered)
   const classes = classifyCurvatures(curvatures)
   const straightCount = classes.filter((item) => item === 'straight').length
+  const cornerCountEstimate = estimateCornerCount(classes)
+  const lengthKm = measuredLengthM / 1000
 
   return {
     circuitId,
@@ -265,7 +267,9 @@ export function buildCircuitLayout({
     classes: runLengthEncode(classes),
     stats: {
       straightRatio: Number((straightCount / classes.length).toFixed(3)),
-      cornerCountEstimate: estimateCornerCount(classes),
+      cornerCountEstimate,
+      // 弯角密度：估计弯角数 / 实测公里数，仅作轮廓统计，展示对比优先用 seed。
+      cornerDensity: lengthKm > 0 ? Number((cornerCountEstimate / lengthKm).toFixed(3)) : 0,
     },
   }
 }
@@ -371,6 +375,63 @@ export function polygonArea(points) {
     area += x1 * y2 - x2 * y1
   }
   return Math.abs(area) / 2
+}
+
+// 两站共用同一米制比例尺：取双方包围盒最大边，保证大赛道占满画布、小赛道按真实比例缩小。
+export function sharedScaleSpanM(layouts = []) {
+  let span = 1
+  for (const layout of layouts) {
+    const spanX = Number(layout?.bbox?.spanX)
+    const spanY = Number(layout?.bbox?.spanY)
+    if (Number.isFinite(spanX)) span = Math.max(span, spanX)
+    if (Number.isFinite(spanY)) span = Math.max(span, spanY)
+  }
+  return span
+}
+
+export function createSharedScaleProjector({ width, height, padding = 16, scaleSpanM } = {}) {
+  const inner = Math.max(1, Math.min(width, height) - padding * 2)
+  const scale = inner / Math.max(scaleSpanM ?? 1, 1e-6)
+  const originX = width / 2
+  const originY = height / 2
+  const project = ([x, y]) => [originX + x * scale, originY - y * scale]
+  return { scale, project }
+}
+
+// 把闭合轮廓按曲率分类切成连续折线；首尾同类时合并，避免接缝断开。
+export function closedClassPolylines(points, runs) {
+  if (!points?.length) return []
+  const classes = expandClassRuns(runs, points.length)
+  const polylines = []
+  let start = 0
+
+  for (let i = 1; i <= points.length; i += 1) {
+    if (i === points.length || classes[i] !== classes[start]) {
+      const slice = []
+      for (let k = start; k <= i; k += 1) {
+        slice.push(points[k % points.length])
+      }
+      polylines.push({ className: classes[start], points: slice })
+      start = i
+    }
+  }
+
+  if (polylines.length > 1 && polylines[0].className === polylines[polylines.length - 1].className) {
+    const first = polylines.shift()
+    const last = polylines.pop()
+    polylines.unshift({
+      className: first.className,
+      points: last.points.concat(first.points.slice(1)),
+    })
+  }
+
+  return polylines
+}
+
+export const CURVATURE_CLASS_COLORS = {
+  straight: '#d7dce8',
+  medium: '#f5c542',
+  heavy: '#ff3b4a',
 }
 
 export function sliceClosedRange(points, start, end) {

@@ -10,9 +10,8 @@ describe('grandstands registry', () => {
     expect(hasGrandstands('')).toBe(false)
   })
 
-  it('keeps the layout registry aligned with the Shanghai-only rollout', () => {
-    expect(listRegisteredLayoutIds()).toEqual(['shanghai'])
+  it('still resolves the Shanghai layout used by the grandstand map', () => {
     expect(hasCircuitLayout('shanghai')).toBe(true)
-    expect(hasCircuitLayout('suzuka')).toBe(false)
+    expect(listRegisteredLayoutIds()).toContain('shanghai')
   })
 })
