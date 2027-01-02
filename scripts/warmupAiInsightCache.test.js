@@ -42,6 +42,7 @@ describe('warmupAiInsightCache', () => {
       verifyOnly: false,
       baseUrl: 'https://example.test',
       delayMs: 250,
+      adminToken: '',
     })
     expect(parseWarmupArgs(['--verify-only', '--base-url', 'https://example.test'], {})).toMatchObject({
       dryRun: false,
@@ -87,6 +88,7 @@ describe('warmupAiInsightCache', () => {
       fetchImpl,
       sleep,
       delayMs: 10,
+      adminToken: 'warmup-admin-token',
       log: (line) => logs.push(line),
     })
 
@@ -105,6 +107,70 @@ describe('warmupAiInsightCache', () => {
       failed: [],
     })
     expect(logs.join('\n')).not.toMatch(/sk-|DEEPSEEK|API_KEY/)
+  })
+
+  it('attaches X-AI-Insight-Token on POST from env or CLI and never logs the token', async () => {
+    const token = 'warmup-admin-token'
+    const fetchImpl = vi.fn(async (_url, options = {}) => {
+      if ((options.method ?? 'GET') === 'GET') {
+        const posted = fetchImpl.mock.calls.some(([, callOptions]) => callOptions?.method === 'POST')
+        return jsonResponse({
+          ok: true,
+          data: { circuitId: 'monaco', cached: posted, insight: { summary: posted ? 'cached' : 'preview' } },
+        })
+      }
+
+      return jsonResponse({
+        ok: true,
+        data: { circuitId: 'monaco', cached: false, insight: { summary: 'generated' } },
+      })
+    })
+    const logs = []
+
+    expect(parseWarmupArgs(['--base-url', 'https://example.test'], { AI_INSIGHT_ADMIN_TOKEN: token })).toMatchObject({
+      adminToken: token,
+    })
+    expect(parseWarmupArgs(['--base-url', 'https://example.test', '--token', token], {})).toMatchObject({
+      adminToken: token,
+    })
+
+    await warmupAiInsightCache({
+      circuitIds: ['monaco'],
+      baseUrl: 'https://example.test',
+      adminToken: token,
+      fetchImpl,
+      sleep: async () => {},
+      delayMs: 0,
+      log: (line) => logs.push(line),
+    })
+
+    const postCall = fetchImpl.mock.calls.find(([, options]) => options?.method === 'POST')
+    expect(postCall[1].headers['X-AI-Insight-Token']).toBe(token)
+    expect(fetchImpl.mock.calls.filter(([, options]) => (options?.method ?? 'GET') === 'GET').every(([, options]) => !options?.headers?.['X-AI-Insight-Token'])).toBe(true)
+    expect(logs.join('\n')).not.toContain(token)
+  })
+
+  it('does not attach a token during dry-run GET checks', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({
+        ok: true,
+        data: { circuitId: 'monaco', cached: false, insight: { summary: 'preview' } },
+      }),
+    )
+
+    await warmupAiInsightCache({
+      circuitIds: ['monaco'],
+      baseUrl: 'https://example.test',
+      dryRun: true,
+      adminToken: 'warmup-admin-token',
+      fetchImpl,
+      sleep: async () => {},
+      delayMs: 0,
+      log: () => {},
+    })
+
+    expect(fetchImpl.mock.calls.every(([, options]) => (options?.method ?? 'GET') === 'GET')).toBe(true)
+    expect(fetchImpl.mock.calls.every(([, options]) => !options?.headers?.['X-AI-Insight-Token'])).toBe(true)
   })
 
   it('does not POST during dry-run and reports which circuits still need generation', async () => {
@@ -191,6 +257,7 @@ describe('warmupAiInsightCache', () => {
       fetchImpl,
       sleep: async () => {},
       delayMs: 0,
+      adminToken: 'warmup-admin-token',
       log: () => {},
     })
 
@@ -216,6 +283,7 @@ describe('warmupAiInsightCache', () => {
       fetchImpl,
       sleep: async () => {},
       delayMs: 0,
+      adminToken: 'warmup-admin-token',
       log: () => {},
     })
 
@@ -243,6 +311,7 @@ describe('warmupAiInsightCache', () => {
       fetchImpl,
       sleep: async () => {},
       delayMs: 0,
+      adminToken: 'warmup-admin-token',
       log: () => {},
     })
 

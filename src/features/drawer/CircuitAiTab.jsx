@@ -22,6 +22,7 @@ export function CircuitAiTab({ model, onGenerate }) {
         <span>{model.generatedAt}</span>
         <span>可信度：{model.insight.dataConfidence}</span>
       </div>
+      {model.pendingMessage ? <p className="aiPendingNote">{model.pendingMessage}</p> : null}
       {onGenerate ? (
         <div className="aiActions">
           <button type="button" onClick={onGenerate} disabled={model.isGenerating || model.generateDisabled}>

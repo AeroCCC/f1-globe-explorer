@@ -59,6 +59,8 @@ export function getCircuitTabModel(circuit, tabId) {
       title: 'AI 解读',
       modelName: aiInsight.modelName,
       generatedAt: aiInsight.generatedAt,
+      cached: aiInsight.cached === true,
+      generationAvailable: aiInsight.generationAvailable === true,
       insight: {
         summary: insight.summary ?? '暂无工程摘要。',
         trackFeature: insight.trackFeature ?? '暂无赛道特点。',

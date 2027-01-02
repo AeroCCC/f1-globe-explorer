@@ -47,10 +47,106 @@ describe('CircuitDrawer compare entry', () => {
 })
 
 describe('CircuitDrawer AI generate action', () => {
-  it('keeps the generate button available on the AI tab when no other circuit is generating', () => {
+  it('hides the generate button when the cached insight is already available', () => {
     const html = renderToStaticMarkup(
       <CircuitDrawer
-        circuit={monaco}
+        circuit={{
+          ...monaco,
+          aiInsight: {
+            status: 'ready',
+            cached: true,
+            generationAvailable: false,
+            modelName: 'deepseek-v4-flash',
+            generatedAt: '2026-06-03T00:00:00.000Z',
+            insight: {
+              summary: '缓存总结',
+              trackFeature: '缓存特点',
+              carSetup: '缓存调校',
+              tyreAndBrakeLoad: '缓存轮胎',
+              overtakingAndRacePace: '缓存超车',
+              driverRequirement: '缓存车手',
+              strategyRisk: '缓存策略',
+              dataConfidence: '高',
+              dataNotes: '缓存说明',
+            },
+          },
+        }}
+        open
+        activeTab="ai"
+        onTabChange={() => {}}
+        onClose={() => {}}
+        compareIds={[]}
+        onToggleCompare={() => {}}
+        onOpenCompare={() => {}}
+      />,
+    )
+
+    expect(html).toContain('缓存总结')
+    expect(html).not.toContain('生成 AI 分析')
+  })
+
+  it('shows a pending engineering note and hides the generate button when public generation is closed', () => {
+    const html = renderToStaticMarkup(
+      <CircuitDrawer
+        circuit={{
+          ...monaco,
+          aiInsight: {
+            status: 'ready',
+            cached: false,
+            generationAvailable: false,
+            modelName: '静态预览',
+            generatedAt: '等待生成',
+            insight: {
+              summary: '静态预览总结',
+              trackFeature: '静态特点',
+              carSetup: '静态调校',
+              tyreAndBrakeLoad: '静态轮胎',
+              overtakingAndRacePace: '静态超车',
+              driverRequirement: '静态车手',
+              strategyRisk: '静态策略',
+              dataConfidence: '低',
+              dataNotes: '静态说明',
+            },
+          },
+        }}
+        open
+        activeTab="ai"
+        onTabChange={() => {}}
+        onClose={() => {}}
+        compareIds={[]}
+        onToggleCompare={() => {}}
+        onOpenCompare={() => {}}
+      />,
+    )
+
+    expect(html).toContain('工程解读准备中')
+    expect(html).not.toContain('生成 AI 分析')
+  })
+
+  it('keeps the generate button available only when public generation is explicitly enabled', () => {
+    const html = renderToStaticMarkup(
+      <CircuitDrawer
+        circuit={{
+          ...monaco,
+          aiInsight: {
+            status: 'ready',
+            cached: false,
+            generationAvailable: true,
+            modelName: '静态预览',
+            generatedAt: '等待生成',
+            insight: {
+              summary: '静态预览总结',
+              trackFeature: '静态特点',
+              carSetup: '静态调校',
+              tyreAndBrakeLoad: '静态轮胎',
+              overtakingAndRacePace: '静态超车',
+              driverRequirement: '静态车手',
+              strategyRisk: '静态策略',
+              dataConfidence: '低',
+              dataNotes: '静态说明',
+            },
+          },
+        }}
         open
         activeTab="ai"
         onTabChange={() => {}}

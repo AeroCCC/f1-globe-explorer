@@ -131,7 +131,8 @@ describe('getCircuitTabModel', () => {
 
     expect(model.modelName).toBe('静态预览')
     expect(model.generatedAt).toBe('等待生成')
-    expect(previewText).toContain('生成 AI 解读')
+    expect(previewText).toContain('工程解读准备中')
+    expect(previewText).not.toContain('点击「生成 AI 解读」')
     expect(previewText).not.toContain('正式 AI 模块接入后')
     expect(previewText).not.toContain('接入后进一步细化')
     expect(previewText).not.toContain('等待后端接入')
