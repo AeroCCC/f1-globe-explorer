@@ -9,6 +9,7 @@ import {
 } from '../../platform/nativeBridge'
 import { CURRENT_SEASON_LABEL } from '../circuits/circuitSeed'
 import { buildCircuitCompareModel } from './circuitCompare'
+import { CircuitLayoutCompare } from './CircuitLayoutCompare.jsx'
 
 function formatLength(value) {
   return Number.isFinite(value) ? `${value.toFixed(3)} 公里` : '—'
@@ -40,6 +41,7 @@ export function CircuitCompareModal({
   onClear,
   onSlotChange,
   onLocate,
+  onOpenPosterPreview,
 }) {
   const backdropPointerDownRef = useRef(false)
 
@@ -139,6 +141,12 @@ export function CircuitCompareModal({
         </div>
 
         <div className="circuitCompareBody">
+          <CircuitLayoutCompare
+            leftCircuit={leftCircuit}
+            rightCircuit={rightCircuit}
+            onOpenPosterPreview={onOpenPosterPreview}
+          />
+
           <section className="circuitCompareSection" aria-label="核心规格">
             <h3>核心规格</h3>
             <div className="circuitCompareGrid">

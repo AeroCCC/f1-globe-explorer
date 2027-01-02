@@ -112,6 +112,8 @@ describe('circuit compare calculations', () => {
 describe('circuit compare overlay rules', () => {
   it('closes search first and only then the compare overlay', () => {
     expect(getCompareEscapeAction({ searchOpen: true, compareOpen: true })).toBe('ignore')
+    expect(getCompareEscapeAction({ posterPreviewOpen: true, compareOpen: true })).toBe('close-poster-preview')
+    expect(getCompareEscapeAction({ posterPreviewOpen: false, compareOpen: true })).toBe('close-compare')
     expect(getCompareEscapeAction({ searchOpen: false, compareOpen: true })).toBe('close-compare')
     expect(getCompareEscapeAction({ searchOpen: false, compareOpen: false })).toBe('none')
   })

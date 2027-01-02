@@ -133,6 +133,7 @@ describe('circuitSeed', () => {
       displayCountry: '新加坡',
       latitude: 1.2914,
       longitude: 103.864,
+      lengthKm: 4.940,
     })
   })
 

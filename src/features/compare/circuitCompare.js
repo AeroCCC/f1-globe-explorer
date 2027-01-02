@@ -82,7 +82,9 @@ export function getRatingDelta(leftLevel, rightLevel) {
   return leftLevel - rightLevel
 }
 
-export function getCompareEscapeAction({ searchOpen = false, compareOpen = false } = {}) {
+export function getCompareEscapeAction({ searchOpen = false, compareOpen = false, posterPreviewOpen = false } = {}) {
+  // 预览层盖在对比弹窗之上，ESC 先关预览，避免一次按键把两层一起关掉。
+  if (posterPreviewOpen) return 'close-poster-preview'
   if (searchOpen) return 'ignore'
   if (compareOpen) return 'close-compare'
   return 'none'

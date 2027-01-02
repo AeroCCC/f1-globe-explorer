@@ -67,3 +67,17 @@ describe('ENU projection', () => {
     expect(segmentsIntersect([0, 0], [1, 0], [0, 1], [1, 1])).toBe(false)
   })
 })
+
+describe('Shanghai layout curvature stats', () => {
+  it('records straight ratio, corner density, and straight/heavy class bands', () => {
+    const shanghai = buildCircuitLayout({
+      circuitId: 'shanghai',
+      geojson: shanghaiGeojson,
+      source: { repo: 'bacinger/f1-circuits', license: 'MIT' },
+    })
+    expect(shanghai.stats.straightRatio).toBeGreaterThan(0.4)
+    expect(shanghai.stats.cornerDensity).toBeGreaterThan(1)
+    expect(shanghai.classes.some(([name]) => name === 'straight')).toBe(true)
+    expect(shanghai.classes.some(([name]) => name === 'heavy')).toBe(true)
+  })
+})
