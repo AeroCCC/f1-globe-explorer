@@ -19,7 +19,7 @@ import {
   relativeScreenBearing,
   visibleCornerLabels,
 } from './grandstand3dMath.js'
-import { nextLowerQuality, resolveQualityTier } from './grandstand3dQuality.js'
+import { getInitialQualityPreset, nextLowerQuality, resolveQualityTier } from './grandstand3dQuality.js'
 import './grandstand3d.css'
 
 const SKY_CLEAR_COLOR = '#8fb4d4'
@@ -81,7 +81,7 @@ export default function Grandstand3DView({
   const lookRef = useRef({ yaw: 0, pitch: -0.08, fov: 62 })
   const dragRef = useRef(null)
   const pinchRef = useRef(null)
-  const [qualityId, setQualityId] = useState('high')
+  const [qualityId, setQualityId] = useState(() => getInitialQualityPreset())
   const [paused, setPaused] = useState(() =>
     isPageHidden(readDocumentVisibility(typeof document === 'undefined' ? undefined : document)),
   )
@@ -248,6 +248,7 @@ export default function Grandstand3DView({
             camera={{ fov: 62, near: 0.1, far: 4000, position: pose.three }}
             frameloop={getCanvasFrameloop(paused)}
             onCreated={handleCreated}
+            shadows={quality.shadows ? 'percentage' : false}
             gl={{ antialias: qualityId !== 'low', powerPreference: 'high-performance' }}
           >
             <Grandstand3DScene

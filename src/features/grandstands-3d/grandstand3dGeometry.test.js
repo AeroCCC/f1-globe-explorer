@@ -17,7 +17,7 @@ import {
 describe('grandstand 3D geometry budget', () => {
   it('keeps procedural scene triangles under 25000', () => {
     const elevations = buildTrackElevation(shanghaiLayout.points, shanghaiPack.view3dDefaults.elevationProfile)
-    let triangles = countTriangles(createGroundGeometry(shanghaiLayout.points))
+    let triangles = countTriangles(createGroundGeometry())
     triangles += countTriangles(createTrackRibbon(shanghaiLayout.points, elevations))
     const kerbs = createKerbRibbons(shanghaiLayout.points, elevations)
     const runoff = createRunoffRibbons(shanghaiLayout.points, elevations)
@@ -38,7 +38,7 @@ describe('grandstand 3D geometry budget', () => {
     for (const stand of shanghaiPack.grandstands) {
       if (stand.view3d.kind === 'grass') continue
       const geometry = createGrandstandGeometry(shanghaiLayout.points, elevations, stand)
-      expect(minGeometryY(geometry), stand.id).toBeLessThanOrEqual(0.05)
+      expect(minGeometryY(geometry), stand.id).toBeLessThanOrEqual(-0.2)
     }
   })
 

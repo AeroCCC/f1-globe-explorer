@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { CanvasTexture, DoubleSide } from 'three'
 import { clampFrameDelta } from '../../globe/globeRuntime.js'
 import { carPose, createCarFleet, expandClasses, stepCars } from './grandstand3dCars.js'
-import { disposeObject3D, disposeTracked } from './grandstand3dDispose.js'
+import { disposeObject3D } from './grandstand3dDispose.js'
 import {
   createBarrierInstances,
   createFenceRibbon,
@@ -13,18 +13,29 @@ import {
   createRoofGeometry,
   createRunoffRibbons,
   createTrackRibbon,
-  pitBuildingBoxes,
 } from './grandstand3dGeometry.js'
 import {
   buildTrackElevation,
   clampFov,
   clampPitch,
-  enuToThree,
   prefersReducedMotion,
   resolveSeatPose,
 } from './grandstand3dMath.js'
-import { createFenceTexture, createKerbTexture } from './grandstand3dTextures.js'
+import { createFenceTexture } from './grandstand3dTextures.js'
 import { createFrameDropMonitor, resolveQualityTier } from './grandstand3dQuality.js'
+import { createSceneResources } from './sceneResources.js'
+import {
+  FOG_COLOR,
+  FOG_FAR,
+  FOG_NEAR,
+  applyToneMapping,
+  createSkyDome,
+  createVenueLights,
+  restoreToneMapping,
+} from './skyLighting.js'
+import { createPlazaAndPaddock, createTrackMarkings } from './venueTerrain.js'
+import { createShanghaiLandmarks } from './shanghaiLandmarks.js'
+import { LOTUS_STAND_IDS } from './venueAnchors.js'
 
 function LookCamera({ pose, lookRef, reducedMotion }) {
   const camera = useThree((state) => state.camera)
@@ -60,7 +71,15 @@ function LookCamera({ pose, lookRef, reducedMotion }) {
   return null
 }
 
-function Cars({ points, elevations, classes, count, paused }) {
+function SkyFollow({ sky }) {
+  const camera = useThree((state) => state.camera)
+  useFrame(() => {
+    if (sky) sky.position.copy(camera.position)
+  })
+  return null
+}
+
+function Cars({ points, elevations, classes, count, paused, shadows }) {
   const group = useRef()
   const trailGroup = useRef()
   const fleet = useRef(createCarFleet(count, points.length))
@@ -92,7 +111,7 @@ function Cars({ points, elevations, classes, count, paused }) {
       <group ref={group}>
         {Array.from({ length: count }, (_, index) => (
           <group key={index}>
-            <mesh>
+            <mesh castShadow={shadows} receiveShadow={shadows}>
               <boxGeometry args={[2.1, 0.7, 4.8]} />
               <meshStandardMaterial color="#3d4658" roughness={0.38} />
             </mesh>
@@ -127,10 +146,11 @@ export function Grandstand3DScene({
   onAutoQualityDrop,
 }) {
   const rootRef = useRef()
-  const resourcesRef = useRef([])
+  const resourcesRef = useRef(createSceneResources())
   const dropMonitor = useRef(createFrameDropMonitor())
   const quality = resolveQualityTier(qualityId)
   const reducedMotion = prefersReducedMotion()
+  const gl = useThree((state) => state.gl)
   const points = layout.points
   const elevations = useMemo(
     () => buildTrackElevation(points, pack.view3dDefaults?.elevationProfile),
@@ -152,38 +172,44 @@ export function Grandstand3DScene({
   )
 
   const world = useMemo(() => {
-    const tracked = []
-    const ground = createGroundGeometry(points)
-    const track = createTrackRibbon(points, elevations)
-    const kerbs = createKerbRibbons(points, elevations)
+    const resources = createSceneResources()
+    const ground = resources.track(createGroundGeometry())
+    const track = resources.track(createTrackRibbon(points, elevations))
+    const kerbs = createKerbRibbons(points, elevations, classes)
+    resources.track(kerbs.left)
+    resources.track(kerbs.right)
     const runoff = createRunoffRibbons(points, elevations)
-    const fenceL = createFenceRibbon(points, elevations, 1)
-    const fenceR = createFenceRibbon(points, elevations, -1)
+    resources.track(runoff.left)
+    resources.track(runoff.right)
+    const fenceL = resources.track(createFenceRibbon(points, elevations, 1))
+    const fenceR = resources.track(createFenceRibbon(points, elevations, -1))
     const stands = pack.grandstands
       .filter((item) => item.view3d)
       .map((item) => ({
         id: item.id,
-        geometry: createGrandstandGeometry(points, elevations, item),
-        roof: createRoofGeometry(points, elevations, item),
+        geometry: resources.track(createGrandstandGeometry(points, elevations, item)),
+        roof: LOTUS_STAND_IDS.includes(item.id) ? null : resources.track(createRoofGeometry(points, elevations, item)),
         grass: item.view3d.kind === 'grass',
       }))
-    const fenceMap = quality.fence === 'texture' ? createFenceTexture(CanvasTexture) : null
-    const kerbMap = createKerbTexture(CanvasTexture)
-    tracked.push(ground, track, kerbs.left, kerbs.right, runoff.left, runoff.right, fenceL, fenceR, fenceMap, kerbMap)
-    stands.forEach((item) => {
-      tracked.push(item.geometry, item.roof)
-    })
-    return { ground, track, kerbs, runoff, fenceL, fenceR, stands, fenceMap, kerbMap, tracked: tracked.filter(Boolean) }
-  }, [elevations, pack.grandstands, points, quality.fence])
+    const fenceMap = quality.fence === 'texture' ? resources.track(createFenceTexture(CanvasTexture)) : null
+    const sky = createSkyDome(quality, resources)
+    const lights = createVenueLights(quality, resources)
+    const terrain = createPlazaAndPaddock(points, quality, resources)
+    const markings = createTrackMarkings(layout, elevations, resources)
+    const landmarks = createShanghaiLandmarks({ points, elevations, pack, quality, resources })
+    return { ground, track, kerbs, runoff, fenceL, fenceR, stands, fenceMap, sky, lights, terrain, markings, landmarks, resources }
+  }, [classes, elevations, layout, pack, points, quality])
 
   useEffect(() => {
-    resourcesRef.current = world.tracked
+    resourcesRef.current = world.resources
+    const previousTone = applyToneMapping(gl)
     const root = rootRef.current
     return () => {
-      disposeTracked(resourcesRef.current)
+      restoreToneMapping(gl, previousTone)
+      world.resources.disposeAll()
       disposeObject3D(root)
     }
-  }, [world])
+  }, [gl, world])
 
   useFrame((_, delta) => {
     if (paused) return
@@ -193,7 +219,10 @@ export function Grandstand3DScene({
   const barrierStride = quality.barriers === 'all' ? 3 : quality.barriers === 'visible' ? 6 : 10
   const barriers = useMemo(() => {
     if (quality.barriers === 'simple') return []
-    return [createBarrierInstances(points, elevations, { stride: barrierStride, side: 1 }), createBarrierInstances(points, elevations, { stride: barrierStride, side: -1 })]
+    return [
+      createBarrierInstances(points, elevations, { stride: barrierStride, side: 1 }),
+      createBarrierInstances(points, elevations, { stride: barrierStride, side: -1 }),
+    ]
   }, [barrierStride, elevations, points, quality.barriers])
 
   useEffect(() => {
@@ -206,47 +235,50 @@ export function Grandstand3DScene({
     }
   }, [barriers])
 
-  const screens = stand.view3d?.screens ?? []
+  const shadows = Boolean(quality.shadows)
 
   return (
     <group ref={rootRef}>
-      <color attach="background" args={['#8fb4d4']} />
-      <hemisphereLight args={['#e7f2ff', '#7d8b62', 1.05]} />
-      <directionalLight position={[80, 120, 40]} intensity={1.35} />
-      <mesh geometry={world.ground}>
-        <meshStandardMaterial color="#6f8a4d" roughness={0.95} />
+      <fog attach="fog" args={[FOG_COLOR, FOG_NEAR, FOG_FAR]} />
+      <primitive object={world.sky} />
+      <primitive object={world.lights.hemi} />
+      <primitive object={world.lights.sun} />
+      <primitive object={world.lights.target} />
+      <SkyFollow sky={world.sky} />
+      <mesh geometry={world.ground} receiveShadow={shadows}>
+        <meshStandardMaterial color="#A9BE86" roughness={0.95} />
       </mesh>
-      <mesh geometry={world.track}>
-        <meshStandardMaterial color="#2b2f36" roughness={0.8} />
+      <mesh geometry={world.track} receiveShadow={shadows}>
+        <meshStandardMaterial color="#2b2f36" roughness={0.8} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
       </mesh>
-      <mesh geometry={world.kerbs.left}>
-        <meshStandardMaterial map={world.kerbMap} vertexColors={!world.kerbMap} color="#ffffff" />
+      <mesh geometry={world.kerbs.left} receiveShadow={shadows}>
+        <meshStandardMaterial vertexColors color="#ffffff" roughness={0.7} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
       </mesh>
-      <mesh geometry={world.kerbs.right}>
-        <meshStandardMaterial map={world.kerbMap} vertexColors={!world.kerbMap} color="#ffffff" />
+      <mesh geometry={world.kerbs.right} receiveShadow={shadows}>
+        <meshStandardMaterial vertexColors color="#ffffff" roughness={0.7} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
       </mesh>
-      <mesh geometry={world.runoff.left}>
+      <mesh geometry={world.runoff.left} receiveShadow={shadows}>
         <meshStandardMaterial color="#6f8f4e" />
       </mesh>
-      <mesh geometry={world.runoff.right}>
-        <meshStandardMaterial color="#c2b280" />
+      <mesh geometry={world.runoff.right} receiveShadow={shadows}>
+        <meshStandardMaterial color="#D8CBA8" />
       </mesh>
       {quality.fence === 'simple' ? (
         <>
-          <mesh geometry={world.fenceL}>
+          <mesh geometry={world.fenceL} castShadow={false}>
             <meshStandardMaterial color="#c5ced6" transparent opacity={0.28} depthWrite={false} side={DoubleSide} />
           </mesh>
-          <mesh geometry={world.fenceR}>
+          <mesh geometry={world.fenceR} castShadow={false}>
             <meshStandardMaterial color="#c5ced6" transparent opacity={0.28} depthWrite={false} side={DoubleSide} />
           </mesh>
         </>
       ) : (
         <>
-          <mesh geometry={world.fenceL}>
-            <meshStandardMaterial map={world.fenceMap} transparent depthWrite={false} side={DoubleSide} />
+          <mesh geometry={world.fenceL} castShadow={false}>
+            <meshStandardMaterial map={world.fenceMap} transparent opacity={0.55} alphaTest={0.15} depthWrite={false} side={DoubleSide} />
           </mesh>
-          <mesh geometry={world.fenceR}>
-            <meshStandardMaterial map={world.fenceMap} transparent depthWrite={false} side={DoubleSide} />
+          <mesh geometry={world.fenceR} castShadow={false}>
+            <meshStandardMaterial map={world.fenceMap} transparent opacity={0.55} alphaTest={0.15} depthWrite={false} side={DoubleSide} />
           </mesh>
         </>
       )}
@@ -255,35 +287,20 @@ export function Grandstand3DScene({
       ))}
       {world.stands.map((item) => (
         <group key={item.id}>
-          <mesh geometry={item.geometry}>
+          <mesh geometry={item.geometry} castShadow={shadows} receiveShadow={shadows}>
             <meshStandardMaterial color={item.grass ? '#7ea36a' : '#8d939c'} roughness={0.7} />
           </mesh>
           {item.roof ? (
-            <mesh geometry={item.roof}>
+            <mesh geometry={item.roof} castShadow={shadows} receiveShadow={shadows}>
               <meshStandardMaterial color="#d9dee6" roughness={0.4} side={DoubleSide} />
             </mesh>
           ) : null}
         </group>
       ))}
-      {pitBuildingBoxes().map((box) => {
-        const three = enuToThree(box.center[0], box.center[1], box.size[1] / 2)
-        return (
-          <mesh key={box.center.join(',')} position={three}>
-            <boxGeometry args={box.size} />
-            <meshStandardMaterial color="#5c6570" />
-          </mesh>
-        )
-      })}
-      {screens.map((screen) => {
-        const three = enuToThree(screen.point[0], screen.point[1], 8)
-        return (
-          <mesh key={screen.id} position={three}>
-            <boxGeometry args={[10, 6, 0.4]} />
-            <meshStandardMaterial color="#11151c" emissive="#3ef0ff" emissiveIntensity={0.35} />
-          </mesh>
-        )
-      })}
-      <Cars points={points} elevations={elevations} classes={classes} count={quality.carCount} paused={paused} />
+      <primitive object={world.terrain} />
+      <primitive object={world.markings} />
+      <primitive object={world.landmarks.group} />
+      <Cars points={points} elevations={elevations} classes={classes} count={quality.carCount} paused={paused} shadows={shadows} />
       <LookCamera pose={pose} lookRef={lookRef} reducedMotion={reducedMotion} />
     </group>
   )
