@@ -74,7 +74,8 @@ export function GrandstandMap({
         return (
           <g key={stand.id}>
             {getStandPolygons(stand).map((polygon, index) => {
-              const [ax, ay] = project(polygonCentroid(polygon))
+              const labelSource = stand.labelPoint ?? polygonCentroid(polygon)
+              const [ax, ay] = project(labelSource)
               return (
                 <g key={`${stand.id}-${index}`}>
                   <path

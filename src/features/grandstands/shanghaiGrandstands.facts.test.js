@@ -3,6 +3,7 @@ import shanghaiLayout from '../circuit-layouts/data/shanghai.json'
 import {
   countPolygonPolylineIntersections,
   polygonSelfIntersects,
+  segmentsIntersect,
 } from '../circuit-layouts/circuitLayoutMath.js'
 import { getStandPolygons } from './grandstandsSchema.js'
 import shanghaiPack from './data/shanghai.json'
@@ -71,6 +72,26 @@ describe('shanghai grandstand facts', () => {
         ).toBe(0)
       }
     }
+  })
+
+  it('places K opposite H across the track and nearer the T15-T16 return than the back straight', () => {
+    const h = shanghaiPack.grandstands.find((stand) => stand.id === 'shanghai-h')
+    const k = shanghaiPack.grandstands.find((stand) => stand.id === 'shanghai-k')
+    const points = shanghaiLayout.points
+    const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+    const minDistanceToRange = (point, start, end) => {
+      let min = Infinity
+      for (let i = start; i <= end; i += 1) min = Math.min(min, distance(point, points[i]))
+      return min
+    }
+    let crossings = 0
+    for (let i = 0; i < points.length; i += 1) {
+      if (segmentsIntersect(k.anchor, h.anchor, points[i], points[(i + 1) % points.length])) crossings += 1
+    }
+
+    expect(crossings).toBeGreaterThan(0)
+    expect(minDistanceToRange(k.anchor, 452, 480)).toBeLessThan(distance(k.anchor, points[412]) - 40)
+    expect(k.labelPoint).toEqual(k.anchor)
   })
 
   it('splits grass seating and roof notes so F and J match C confidence levels', () => {

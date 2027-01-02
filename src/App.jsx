@@ -29,7 +29,6 @@ import { getCompareEscapeAction, shouldCollapseDrawerOnCompareOpen } from './fea
 import { CircuitCompareModal } from './features/compare/CircuitCompareModal'
 import { useCircuitCompare } from './features/compare/useCircuitCompare'
 import { CircuitDrawer } from './features/drawer/CircuitDrawer'
-import { closeDrawerAndGrandstandGuide } from './features/grandstands/grandstandGuideState.js'
 import { CircuitListFallback } from './features/fallback/CircuitListFallback'
 import { CircuitSearchModal } from './features/search/CircuitSearchModal'
 import { BottomStatusBar } from './features/status/BottomStatusBar'
@@ -60,8 +59,7 @@ function App() {
 
   const closeDrawer = useCallback(() => {
     // 关闭抽屉时必须清掉看台指南，否则再次打开上海站会自动弹出旧图层。
-    const next = closeDrawerAndGrandstandGuide()
-    setGrandstandGuideOpen(next.grandstandGuideOpen)
+    setGrandstandGuideOpen(false)
     selection.closeDrawer()
   }, [selection])
 
