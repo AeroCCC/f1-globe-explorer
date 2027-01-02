@@ -1584,3 +1584,266 @@ html[data-platform="android"] .androidExitPrompt {
     padding-bottom: calc(80px + env(safe-area-inset-bottom));
   }
 }
+
+.grandstandGuideEntry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(225, 6, 0, 0.7);
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(225, 6, 0, 0.22), rgba(225, 6, 0, 0.08));
+  color: #f7fbff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.grandstandGuideEntry span {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.grandstandGuideEntry small {
+  color: #e9bcb5;
+  font-size: 12px;
+}
+
+.grandstandGuideOverlay {
+  position: fixed;
+  /* 高于地球 Html 提示（最高 29）和搜索层，避免看台图被赛道气泡挡住。 */
+  z-index: 35;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.grandstandGuideBackdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(5, 9, 20, 0.82);
+  cursor: pointer;
+}
+
+.grandstandGuidePanel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, calc(100vw - 32px));
+  max-height: calc(100svh - 32px);
+  margin: 16px;
+  padding: 20px;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: #070a10;
+  color: #f7fbff;
+}
+
+.grandstandGuideHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.grandstandGuideHeader h2 {
+  margin: 6px 0 0;
+  font-size: 24px;
+}
+
+.grandstandBudgetBar,
+.grandstandChipList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.grandstandBudgetBar button,
+.grandstandChipList button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f7fbff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.grandstandBudgetBar button.isActive,
+.grandstandChipList button.isSelected,
+.grandstandChipList button.isMatched {
+  border-color: #e10600;
+  background: rgba(225, 6, 0, 0.2);
+}
+
+.grandstandChipList button.isDimmed {
+  opacity: 0.38;
+}
+
+.grandstandGuideBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+  gap: 16px;
+}
+
+.grandstandMap {
+  width: 100%;
+  height: auto;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.grandstandTrack {
+  fill: none;
+  stroke: rgba(247, 251, 255, 0.55);
+  stroke-width: 3;
+}
+
+.grandstandVisibleSegment {
+  fill: none;
+  stroke: #3ef0ff;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.grandstandShape {
+  fill: rgba(255, 180, 168, 0.28);
+  stroke: rgba(255, 180, 168, 0.9);
+  stroke-width: 1.4;
+  cursor: pointer;
+}
+
+.grandstandShape.isGrass {
+  fill: rgba(90, 184, 120, 0.28);
+  stroke: rgba(126, 214, 154, 0.9);
+}
+
+.grandstandShape.isMatched,
+.grandstandShape.isSelected {
+  fill: rgba(225, 6, 0, 0.42);
+  stroke: #ffb4a8;
+  stroke-width: 2.2;
+}
+
+.grandstandShape.isDimmed {
+  opacity: 0.22;
+}
+
+.grandstandLabel {
+  fill: #f7fbff;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.grandstandCard {
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.grandstandCard h3,
+.grandstandCard h4 {
+  margin: 0 0 8px;
+}
+
+.grandstandScores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.grandstandScores div {
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+}
+
+.grandstandScores dt {
+  color: #c3c7cb;
+  font-size: 12px;
+}
+
+.grandstandScores dd {
+  margin: 4px 0 0;
+  color: #ffb4a8;
+}
+
+.grandstandFactList,
+.grandstandExitTips {
+  margin: 0 0 12px;
+  padding-left: 0;
+  list-style: none;
+}
+
+.grandstandFactList li,
+.grandstandExitTips li,
+.grandstandPriceNote,
+.grandstandTransport,
+.grandstandDisclaimer,
+.grandstandSourceNote,
+.grandstandGuideStatus,
+.grandstandScoreNote,
+.grandstandMapEmpty {
+  color: #d7dce8;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.grandstandBadge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.grandstandBadge.is-verified {
+  background: rgba(62, 240, 255, 0.16);
+  color: #9af6ff;
+}
+
+.grandstandBadge.is-community {
+  background: rgba(255, 201, 74, 0.16);
+  color: #ffd98a;
+}
+
+.grandstandBadge.is-unverified {
+  background: rgba(255, 255, 255, 0.08);
+  color: #c3c7cb;
+}
+
+.grandstandMockBanner {
+  margin: 0 0 12px;
+  color: #ffd98a;
+}
+
+@media (max-width: 768px) {
+  .grandstandGuidePanel {
+    width: 100%;
+    max-height: 100svh;
+    margin: 0;
+    border-radius: 0;
+    padding: calc(16px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .grandstandGuideBody {
+    grid-template-columns: 1fr;
+  }
+
+  .grandstandGuideHeader h2 {
+    font-size: 20px;
+  }
+}

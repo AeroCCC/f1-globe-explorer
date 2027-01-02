@@ -1,12 +1,14 @@
+import { GrandstandGuideEntry } from '../grandstands/GrandstandGuide.jsx'
 import { DrawerStateRenderer } from './DrawerStateRenderer'
 
-export function CircuitOverviewTab({ model, onTabChange }) {
+export function CircuitOverviewTab({ model, onTabChange, circuitId, onOpenGrandstandGuide }) {
   if (model.status !== 'ready') {
     return <DrawerStateRenderer model={model} />
   }
 
   return (
     <DrawerStateRenderer model={model}>
+      <GrandstandGuideEntry circuitId={circuitId} onOpen={onOpenGrandstandGuide} />
       <p className="overviewCopy">{model.overview}</p>
       <div className="characteristics">
         <h2>赛道特征</h2>
